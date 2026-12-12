@@ -62,13 +62,45 @@
     </section>
     <section aria-labelledby="topology">
       <div class="row heading legend">
-        <h2 id="topology">仓网动态</h2><span>当日实发 · 箱</span>
-        <div class="row keys" title="区域仓：期末有欠单为缺货，否则现货不足下一日预测为预警。中心仓：期末库存为零时预警。">
+        <h2 id="topology">仓网动态</h2>
+        <div class="segments row" role="group" aria-label="仓网视图">
+          <button id="showMap" aria-pressed="true" aria-controls="demandView">需求地图</button>
+          <button id="showPair" aria-pressed="false" aria-controls="pairView">策略双图</button>
+        </div>
+        <div id="pairKey" class="row keys" hidden title="区域仓：期末有欠单为缺货，否则现货不足下一日预测为预警。中心仓：期末库存为零时预警。">
+          <b>当日实发 · 箱</b>
           <span>正常</span><span>预警</span><span>缺货</span>
         </div>
-        <label class="row end"><input id="edges" type="checkbox" role="switch">预测图关联边</label>
+        <label class="row end"><input id="edges" type="checkbox" role="switch">预测关联（非运输）</label>
       </div>
-      <div class="pair">
+      <div id="demandView" class="frame">
+        <div class="mapPanel">
+          <div class="row demandKey"><strong id="mapDate"></strong><span>顾客需求 · A/B 共用</span><span>线越粗，需求越大</span></div>
+          <div id="demandMap" role="group" aria-label="各区域仓当日顾客需求">
+            <!-- Original course sketch. Longitude 116.45–122.70, latitude 32.88–29.65. -->
+            <div id="geography" aria-hidden="true">
+              <svg viewBox="0 0 1000 400" preserveAspectRatio="none">
+                <path class="sea" d="M715 -5 Q735 21 747 32 L762 52 791 66 810 85 850 95 857 119 847 133 862 160 823 164 796 154 758 146 729 135 746 159 786 178 809 196 836 202 865 225 843 246 819 250 813 245 780 248 760 258 741 257 721 268 704 274 687 288 652 299 674 304 714 295 756 298 805 296 833 294 854 310 845 315 876 323 888 331 859 340 851 355 867 364 835 375 844 386 824 405 H1005 V-5Z"/>
+                <path class="land" d="M764 151 Q814 160 864 181 L849 189 815 179 777 162Z M817 190L851 198 843 202 824 198Z M885 300L898 297 927 303 918 310 903 310 897 320 876 310Z M935 318L949 322 937 330 927 324Z M891 373L881 346 903 352 903 363Z M922 272L932 261 942 273 927 279Z M874 235L886 232 881 240Z"/>
+                <path class="river" d="M-5 365 C50 311 105 345 143 298 S206 284 238 246 Q255 225 288 214 C332 197 296 155 341 135 S340 86 395 93 S451 47 496 64 S525 109 588 104 Q646 96 676 115 L744 146 M486 406 Q520 363 566 355 Q630 339 611 321 L670 300"/>
+                <path class="sea" d="M548 199L569 178 580 190 602 187 600 199 621 193 616 207 643 215 630 222 634 240 611 237 590 246 562 237 557 219Z M156 160L173 154 192 166 212 160 227 173 214 180 181 176 172 181 154 173Z M410 26L418 13 445 17 463 33 444 38 428 30Z M469 163L482 157 498 167 490 178 472 178Z"/>
+              </svg>
+              <span style="left:25%;top:66%">长江</span><span style="left:57%;top:64%">太湖</span>
+              <span style="left:94%;top:84%">东海</span>
+            </div>
+            <svg id="routes" viewBox="0 0 1000 400" preserveAspectRatio="none" aria-hidden="true"></svg>
+            <div id="pins"></div>
+          </div>
+          <div id="mapNote"></div>
+        </div>
+        <aside id="daily" aria-label="区域仓当日实发与期末欠单">
+          <div class="row"><h3>中心仓 → 区域仓</h3><small class="end">当日 · 箱</small></div>
+          <div id="dailyHead"><span>区域仓</span><span>需求</span><span>实发 A/B</span><span>期末欠单 A/B</span></div>
+          <div id="dailyRows"></div>
+          <div id="dailyNames"></div>
+        </aside>
+      </div>
+      <div id="pairView" class="pair" hidden>
         <article class="frame"><div class="row bar"><b class="badge a">A</b><h3 id="name0"></h3><span class="end" id="flow0"></span></div><div class="network" id="network0"></div></article>
         <article class="frame"><div class="row bar"><b class="badge b">B</b><h3 id="name1"></h3><span class="end" id="flow1"></span></div><div class="network" id="network1"></div></article>
       </div>

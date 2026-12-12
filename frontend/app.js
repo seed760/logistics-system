@@ -7,7 +7,7 @@
   const colors = ['#2463d4', '#7a4fc6'];
   const pending = '待传统规则组接入';
   const charts = new Map();
-  let scene, pair, region, timer = null, day = 0;
+  let scene, pair, region, timer = null, day = 0, peakDemand;
 
   function element(tag, text, className) {
     const el = document.createElement(tag);
@@ -60,6 +60,7 @@
               && path(n.actual_next_7d, v => v === null || qty(v))
               && n.neighbor_signals.every(v => ids.has(v.source) && qty(v.weight) && Number.isFinite(v.recent_delta_pct)),
             `${date} 的 ${key} 库存、预测或邻仓信号不完整。`);
+            check(n.demand === active[0].daily_records[t].nodes[key].demand, `${date} 的 ${key} 顾客需求在策略间不一致。`);
           }
         });
       }
@@ -94,6 +95,9 @@
     const available = id => entries.find(st => st.strategy_id === id && st.available);
     const retained = pair.map(st => available(st.strategy_id));
     pair = retained.length && retained.every(Boolean) ? retained : strategies.slice(0, 2).map(available);
+    // Keep line weights comparable across the whole replay, including strategy swaps.
+    peakDemand = pair[0].daily_records.reduce((peak, d) =>
+      Math.max(peak, ...network.regions.map(r => d.nodes[r.node_id].demand)), 1);
     [...$('scenes').children].forEach((btn, i) => btn.setAttribute('aria-pressed', presets[i] === scene.scenario_id));
     $('span').textContent = `${dates[0]} 至 ${dates.at(-1)} · ${dates.length} 天`;
     $('rop').textContent = available('rop') ? '' : `ROP · ${pending}`;
@@ -211,8 +215,123 @@
     return charts.get(id);
   }
 
+  function focusRegion(id) {
+    region = id;
+    seek(day);
+    $('details').scrollIntoView({ block: 'start' });
+  }
+
+  // Label offsets and quadratic control points on the hand-drawn 1000 × 400 sketch.
+  // Match the coordinate neighbourhood, never infer a city from an imported node ID.
+  const slots = [
+    [125, 131, 'below', '445 -98'], [376, 102, 'below inline', '630 49'],
+    [661, 196, 'left', '742 124'], [792, 211, 'below', '871 210'],
+    [592, 323, 'left', '972 366']
+  ];
+
+  function project(coord) {
+    if (!Array.isArray(coord) || coord.length !== 2 || !coord.every(Number.isFinite)) return null;
+    return [(coord[0] - 116.45) * 160, (32.88 - coord[1]) * 400 / 3.23];
+  }
+
+  function renderMap() {
+    const { regions, center, forecast_graph_edges: edges } = scene.network;
+    const positions = regions.map(r => project(r.coord));
+    const layouts = positions.map(p => p && slots.find(([x, y]) => Math.hypot(p[0] - x, p[1] - y) < 12));
+    const geo = layouts.every(Boolean) && new Set(layouts).size === regions.length;
+    const origin = project(center.coord);
+    const nearShanghai = origin && Math.hypot(origin[0] - 803, origin[1] - 204) < 12;
+    // C0 and the Shanghai depot are only a few pixels apart: separate their symbols.
+    const hub = geo ? [855, 150] : [500, 200];
+    const locations = new Map();
+    const [a, b] = pair.map(st => st.daily_records[day].nodes);
+    $('geography').hidden = !geo;
+    $('mapNote').textContent = geo
+      ? `华东 · 课程示意，非实际仓址 ｜ 中心仓${nearShanghai ? '错位标注' : '为示意锚点'}`
+      : '无适用地理坐标 · 仓网示意，中心仓为示意锚点';
+    $('mapDate').textContent = scene.dates[day].slice(5);
+    $('routes').replaceChildren();
+    $('pins').replaceChildren();
+    $('dailyRows').replaceChildren();
+    $('dailyNames').replaceChildren(...pair.map((st, i) => {
+      const name = element('span', null, 'row');
+      name.append(element('b', i ? 'B' : 'A', `badge ${i ? 'b' : 'a'}`), st.display_name);
+      return name;
+    }));
+
+    function path(d, cls, width) {
+      const line = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      line.setAttribute('d', d);
+      line.setAttribute('class', cls);
+      line.style.strokeWidth = width;
+      $('routes').append(line);
+    }
+    function pin(node, [x, y], caption) {
+      node.style.left = `${x / 10}%`;
+      node.style.top = `${y / 4}%`;
+      node.append(caption);
+      $('pins').append(node);
+    }
+    pin(element('div', null, 'pin hub'), hub, element('span', '中心仓'));
+    if (geo && nearShanghai) path(`M${hub} L${origin}`, 'leader', 1.5);
+    regions.forEach(({ node_id: id, name }, i) => {
+      const side = i % 2;
+      const rows = Math.ceil((regions.length - side) / 2);
+      const point = geo ? positions[i] : [side ? 800 : 200, 35 + 262 * Math.floor(i / 2) / (rows - 1)];
+      const [, , align, control] = geo ? layouts[i] : [0, 0, 'below'];
+      const demand = a[id].demand;
+      const selected = region === id;
+      const title = `${id} ${name} · 需求 ${number(demand)} 箱`;
+      const label = name.replace(/(前置|区域)?仓$/, '') || id;
+      locations.set(id, point);
+      path(`M${hub} ${control ? 'Q' + control : 'L'} ${point}`, demand ? 'demand' : 'empty',
+        demand ? 1 + 7 * demand / peakDemand : 1);
+      const marker = element('button', null, `pin ${align}`);
+      const caption = element('span');
+      caption.append(element('b', label), element('strong', `${number(demand)} 箱`));
+      pin(marker, point, caption);
+
+      const row = element('button');
+      row.append(element('span', label), element('strong', number(demand)));
+      for (const key of ['actual_shipment', 'backorder_end']) {
+        const cell = element('span');
+        cell.append(element('b', number(a[id][key])), element('b', number(b[id][key])));
+        row.append(cell);
+      }
+      for (const btn of [marker, row]) {
+        btn.title = title;
+        btn.dataset.node = id;
+        btn.setAttribute('aria-pressed', selected);
+        btn.onclick = () => focusRegion(id);
+      }
+      marker.setAttribute('aria-label', title);
+      row.setAttribute('aria-label', `${title}，A/B 实发 ${a[id].actual_shipment}、${b[id].actual_shipment}，期末欠单 ${a[id].backorder_end}、${b[id].backorder_end}`);
+      $('dailyRows').append(row);
+    });
+    if ($('edges').checked) {
+      const seen = new Set();
+      for (const { source, target } of edges) {
+        const from = locations.get(source), to = locations.get(target);
+        const key = [from.join(), to.join()].sort().join('|');
+        if (seen.has(key)) continue; // Show reciprocal associations once; dual charts retain directions.
+        seen.add(key);
+        path(`M${from} L${to}`, 'association', 2);
+      }
+    }
+  }
+
+  function showNetworks(map) {
+    $('showMap').setAttribute('aria-pressed', map);
+    $('showPair').setAttribute('aria-pressed', !map);
+    $('demandView').hidden = !map;
+    $('pairKey').hidden = $('pairView').hidden = map;
+    if (!map) pair.forEach((_, i) => charts.get('network' + i)?.resize());
+    renderNetworks();
+  }
+
   // Draw in panel pixels so both strategies share positions and lane widths at every date.
   function renderNetworks() {
+    if (!$('demandView').hidden) return renderMap();
     const { regions, center, forecast_graph_edges: edges } = scene.network;
     const capacity = Math.max(1, ...regions.map(r => r.lane_daily_capacity));
     pair.forEach((st, index) => {
@@ -289,12 +408,7 @@
 
         const [label, color, bg, border] = status[n.backorder_end > 0 ? 2 : n.on_hand_end < n.forecast_7d[1] ? 1 : 0];
         const selected = region === id;
-        rect(x, y, boxW, boxH, bg, selected ? tone : border, selected ? 2.5 : 1.2, () => {
-          stop();
-          region = id;
-          renderDay(day);
-          $('details').scrollIntoView({ block: 'start' });
-        });
+        rect(x, y, boxW, boxH, bg, selected ? tone : border, selected ? 2.5 : 1.2, () => focusRegion(id));
         const title = compact ? `${id} ${name.slice(0, 2)}` : `${id} ${name}`;
         const size = compact ? 11 : 13;
         text(x - 14, y - 22, title, size, '#192b40', true, boxW - 32);
@@ -393,6 +507,8 @@
   $('play').onclick = () => timer ? stop() : start();
   $('speed').onchange = () => { if (timer) start(); };
   $('slider').oninput = e => seek(Number(e.target.value));
+  $('showMap').onclick = () => showNetworks(true);
+  $('showPair').onclick = () => showNetworks(false);
   $('edges').onchange = () => renderNetworks();
   $('region').onchange = e => { region = e.target.value; renderDay(day); };
   $('back').onclick = () => $('topology').scrollIntoView();
@@ -409,7 +525,7 @@
   document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); });
   window.addEventListener('resize', () => {
     if (!charts.size) return;
-    charts.forEach(instance => instance.resize());
+    charts.forEach(instance => { if (instance.getDom().clientWidth) instance.resize(); });
     renderNetworks();
   });
   try { load(window.__REPLAY_BUNDLE__); } catch (err) { showError(err); }

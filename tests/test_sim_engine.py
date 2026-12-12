@@ -51,6 +51,26 @@ def test_stockpyl_30_20_example_and_policy_clock():
     assert dict(policy.contexts[1].in_transit["R2"]) == {2: 20}
 
 
+def test_demand_is_revealed_after_the_decision_not_by_the_replay_curve():
+    def play(second_day_demand):
+        scenario = small_scenario()
+        scenario['demands'][1]['by_node']['R1'] = second_day_demand
+        policy = ScriptedPolicy([(30, 20), (0, 0), (0, 0)])
+        records = run_simulation(scenario, policy)
+        return policy.contexts, records
+
+    normal, normal_replay = play(9)
+    surge, surge_replay = play(39)
+    # The retrospective curve already differs on day 1, but the policy cannot see it.
+    assert normal_replay[0]['nodes']['R1']['actual_next_7d'][1] == 9
+    assert surge_replay[0]['nodes']['R1']['actual_next_7d'][1] == 39
+    assert normal[:2] == surge[:2]
+    assert normal[2].demand_history['R1'][-1] == 9
+    assert surge[2].demand_history['R1'][-1] == 39
+    assert normal[2].backorder['R1'] == 0
+    assert surge[2].backorder['R1'] == 21
+
+
 def test_stockpyl_initial_customer_backlog_pipeline_and_center_inbound():
     scenario = small_scenario()
     scenario["center"].update(initial_on_hand=0, scheduled_inbound=[25, 0, 0])
