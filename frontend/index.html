@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src data:; connect-src 'none'; base-uri 'none'">
+  <title>多仓补货仿真回放</title>
+  <link rel="stylesheet" href="./styles.css">
+  <script defer src="../vendor/echarts/echarts.min.js"></script>
+  <script defer src="./data/replay_bundle.js"></script>
+  <script defer src="./app.js"></script>
+</head>
+<body>
+  <!-- Lucide icons, ISC license, Copyright (c) Lucide Contributors. -->
+  <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="box" viewBox="0 0 24 24"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z M3.3 7 12 12l8.7-5 M12 22V12 M7.5 4.27l9 5.15"/></symbol>
+    <symbol id="upload" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4 M17 8l-5-5-5 5 M12 3v12"/></symbol>
+    <symbol id="prev" viewBox="0 0 24 24"><path d="M19 20 9 12l10-8z M5 19V5"/></symbol>
+    <symbol id="next" viewBox="0 0 24 24"><path d="m5 4 10 8-10 8z M19 5v14"/></symbol>
+    <symbol id="start" viewBox="0 0 24 24"><path d="M6 3 20 12 6 21Z"/></symbol>
+    <symbol id="pause" viewBox="0 0 24 24"><path d="M6 4h3v16H6zM15 4h3v16h-3z"/></symbol>
+    <symbol id="flag" viewBox="0 0 24 24"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1zM4 22v-7"/></symbol>
+    <symbol id="up" viewBox="0 0 24 24"><path d="m5 12 7-7 7 7 M12 19V5"/></symbol>
+  </svg>
+  <header><div class="wrap row top">
+    <div class="row brand"><span class="logo"><svg><use href="#box"/></svg></span><h1>多仓补货仿真回放</h1></div>
+    <nav class="segments row" id="scenes" aria-label="需求场景"></nav>
+    <div class="row source"><span id="fileName"></span><button id="reset" hidden>恢复内置</button>
+      <button class="row bordered" id="import"><svg><use href="#upload"/></svg>导入本地 JSON</button>
+      <input id="file" type="file" accept=".json,application/json" hidden>
+    </div>
+  </div></header>
+  <div class="wrap" role="alert" id="error" hidden></div>
+  <main class="wrap" id="dashboard" hidden>
+    <section aria-labelledby="summary">
+      <div class="row heading"><h2 id="summary">全周期对比</h2><span id="span"></span><span class="end" id="rop"></span></div>
+      <div class="frame scroll">
+        <table aria-label="两种策略全周期指标与差值">
+          <caption><span>指标</span><span>A</span><span>B</span><span>B − A</span></caption>
+          <thead><tr><th>对比策略</th><th>即时满足率</th><th>缺货箱数</th><th>期末欠单</th><th>总成本</th>
+            <th class="costs"><span>运输</span><span>持有</span><span>缺货成本</span></th><th>提前期预测 MAE</th><th>回退天数</th></tr></thead>
+          <tbody>
+            <tr><th><label class="row"><b class="badge a">A</b><select id="strategy0" aria-label="策略 A"></select></label></th></tr>
+            <tr><th><label class="row"><b class="badge b">B</b><select id="strategy1" aria-label="策略 B"></select></label></th></tr>
+            <tr><th>差值 <strong>B − A</strong></th></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+    <section class="timeline frame" aria-label="回放时间轴">
+      <div class="row controls">
+        <div class="day"><time id="date"></time><span id="index"></span></div>
+        <div class="row transport">
+          <button id="previous" title="上一日" aria-label="上一日"><svg><use href="#prev"/></svg></button>
+          <button id="play" title="播放" aria-label="播放"><svg><use href="#start"/></svg></button>
+          <button id="following" title="下一日" aria-label="下一日"><svg><use href="#next"/></svg></button>
+          <select id="speed" title="播放倍速" aria-label="播放倍速"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select>
+        </div>
+        <div class="scrub"><input type="range" id="slider" min="0" step="1" aria-label="回放日期"><div id="ticks"></div></div>
+      </div>
+      <div class="row moments"><svg><use href="#flag"/></svg>关键事件<div id="events" class="row"></div></div>
+    </section>
+    <section aria-labelledby="topology">
+      <div class="row heading legend">
+        <h2 id="topology">仓网动态</h2><span>当日实发 · 箱</span>
+        <div class="row keys" title="区域仓：期末有欠单为缺货，否则现货不足下一日预测为预警。中心仓：期末库存为零时预警。">
+          <span>正常</span><span>预警</span><span>缺货</span>
+        </div>
+        <label class="row end"><input id="edges" type="checkbox" role="switch">预测图关联边</label>
+      </div>
+      <div class="pair">
+        <article class="frame"><div class="row bar"><b class="badge a">A</b><h3 id="name0"></h3><span class="end" id="flow0"></span></div><div class="network" id="network0"></div></article>
+        <article class="frame"><div class="row bar"><b class="badge b">B</b><h3 id="name1"></h3><span class="end" id="flow1"></span></div><div class="network" id="network1"></div></article>
+      </div>
+    </section>
+    <section id="details" aria-labelledby="chain">
+      <div class="row heading"><h2 id="chain">单仓决策链路</h2><select id="region" aria-label="区域仓"></select><span id="lead"></span>
+        <button class="row end" id="back"><svg><use href="#up"/></svg>仓网</button>
+      </div>
+      <div class="frame detail-grid">
+        <article><h3>邻仓先行信号</h3><div id="signals"></div></article>
+        <article><h3>7 日需求预测与实际 <small>箱</small></h3><div class="curve" id="forecast"></div></article>
+        <article><h3>本期发货 <small>箱</small></h3><div id="shipments"></div></article>
+      </div>
+      <div class="pair">
+        <article class="frame"><div class="row bar"><b class="badge a">A</b><h3 id="inventory0"></h3></div><div class="curve" id="history0"></div></article>
+        <article class="frame"><div class="row bar"><b class="badge b">B</b><h3 id="inventory1"></h3></div><div class="curve" id="history1"></div></article>
+      </div>
+    </section>
+    <footer><span id="note"></span><span id="version"></span></footer>
+  </main>
+</body>
+</html>
