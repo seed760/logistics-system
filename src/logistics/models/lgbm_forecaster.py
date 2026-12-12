@@ -1,0 +1,68 @@
+import lightgbm as lgb
+import numpy as np
+
+from ..features import Windows
+
+
+def _statistics(values, observed):
+    count = np.maximum(observed.sum(axis=-1), 1)
+    mean = (values * observed).sum(axis=-1) / count
+    variance = (((values - mean[..., None]) ** 2) * observed).sum(axis=-1) / count
+    return mean, np.sqrt(variance)
+
+
+class LightGBMForecaster:
+    def __init__(self, graph: np.ndarray, seed: int):
+        self.graph = graph
+        self.seed = seed
+
+    def _features(self, history, known):
+        batch, nodes, horizon, _ = known.shape
+        volumes = history[..., 0]
+        observed = history[..., 1]
+        aggregates = np.stack([
+            *_statistics(volumes[..., -7:], observed[..., -7:]),
+            *_statistics(volumes, observed),
+        ], axis=-1)
+        recent, _ = _statistics(volumes[..., -3:], observed[..., -3:])
+        previous, _ = _statistics(volumes[..., -10:-3], observed[..., -10:-3])
+        delta = (recent - previous) / np.maximum(previous, 0.01)
+        adjacent_values = np.einsum("ji,bjt->bit", self.graph, volumes)
+        adjacent_mask = np.einsum("ji,bjt->bit", self.graph, observed)
+        adjacent_values = np.divide(adjacent_values, adjacent_mask, out=np.zeros_like(adjacent_values),
+                                    where=adjacent_mask > 0)
+        off_diagonal = 1 - np.eye(nodes)
+        other_values = np.einsum("ij,bjt->bit", off_diagonal, volumes)
+        other_counts = np.einsum("ij,bjt->bit", off_diagonal, observed)
+        other_mean = other_values / np.maximum(other_counts, 1)
+        weighted_delta = delta @ self.graph
+        all_history = np.broadcast_to(history.reshape(batch, 1, -1), (batch, nodes, history[0].size))
+        node_features = np.concatenate([
+            np.broadcast_to(np.eye(nodes), (batch, nodes, nodes)), aggregates, delta[..., None],
+            weighted_delta[..., None], adjacent_values, adjacent_mask, other_mean, all_history,
+        ], axis=-1)
+        features = np.concatenate([
+            np.repeat(node_features[:, :, None, :], horizon, axis=2), known,
+            np.broadcast_to(np.arange(1, horizon + 1)[None, None, :, None], (batch, nodes, horizon, 1)),
+        ], axis=-1)
+        return features.reshape(batch * nodes * horizon, -1)
+
+    def fit(self, train: Windows, validation: Windows):
+        features = self._features(train.history, train.known)
+        valid_features = self._features(validation.history, validation.known)
+        train_mask, valid_mask = train.mask.ravel(), validation.mask.ravel()
+        self.model = lgb.train(
+            {"objective": "regression_l1", "metric": "mae", "learning_rate": 0.05,
+             "num_leaves": 15, "min_data_in_leaf": 20, "num_threads": 2,
+             "seed": self.seed, "deterministic": True, "force_col_wise": True, "verbosity": -1},
+            lgb.Dataset(features[train_mask], label=train.target.ravel()[train_mask]),
+            num_boost_round=280,
+            valid_sets=[lgb.Dataset(valid_features[valid_mask], label=validation.target.ravel()[valid_mask])],
+            callbacks=[lgb.early_stopping(25, verbose=False)],
+        )
+        self.best_iteration = self.model.best_iteration
+        return self
+
+    def predict(self, history: np.ndarray, known: np.ndarray) -> np.ndarray:
+        values = self.model.predict(self._features(history, known), num_threads=2)
+        return np.maximum(values.reshape(known.shape[:3]), 0)
