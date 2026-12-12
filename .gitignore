@@ -1,0 +1,29 @@
+# Downloaded public data and third-party distributions.
+/data/raw/
+/data/processed/
+/vendor/
+
+# Generated training and run artifacts.
+/artifacts/
+/checkpoints/
+/runs/
+/build/
+/dist/
+*.ckpt
+*.pt
+*.pth
+
+# Local environments, caches, temp dirs, and secrets.
+.tmp/
+.cache/
+.venv/
+venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.ipynb_checkpoints/
+node_modules/
+.env
+.env.*
+!.env.example
