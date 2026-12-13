@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; base-uri 'none'">
+  <title>预测动画 · 多仓补货仿真</title>
+  <link rel="stylesheet" href="./models.css">
+  <script defer src="./data/replay_bundle.js"></script>
+  <script defer src="./data/model_lesson.js"></script>
+  <script defer src="./models.js"></script>
+</head>
+<body>
+  <!-- Lucide icons, ISC license, Copyright (c) Lucide Contributors. -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="tree" viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="6" rx="1"/><path d="M12 8v4M5 16v-4h14v4"/><rect x="2" y="16" width="6" height="6" rx="1"/><rect x="16" y="16" width="6" height="6" rx="1"/></symbol>
+    <symbol id="net" viewBox="0 0 24 24"><circle cx="12" cy="5" r="3"/><circle cx="5" cy="19" r="3"/><circle cx="19" cy="19" r="3"/><path d="m10.7 7.7-4.4 8.6m11.4 0-4.4-8.6M8 19h8"/></symbol>
+    <symbol id="chart" viewBox="0 0 24 24"><path d="M3 3v16a2 2 0 0 0 2 2h16M7 14l4-5 4 3 6-8"/></symbol>
+    <symbol id="start" viewBox="0 0 24 24"><path d="M6 3 20 12 6 21Z"/></symbol>
+    <symbol id="pause" viewBox="0 0 24 24"><path d="M6 4h3v16H6zM15 4h3v16h-3z"/></symbol>
+    <symbol id="repeat" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 1 9 9 9 9 0 0 1-6.7-3M3 4v8h8"/></symbol>
+    <symbol id="prev" viewBox="0 0 24 24"><path d="M19 20 9 12l10-8z M5 19V5"/></symbol>
+    <symbol id="next" viewBox="0 0 24 24"><path d="m5 4 10 8-10 8z M19 5v14"/></symbol>
+  </svg>
+  <header><div class="shell top">
+    <a href="./index.html" title="多仓补货仿真回放"><svg viewBox="0 0 24 24"><path d="M19 12H5m7 7-7-7 7-7"/></svg>补货回放</a>
+    <h1>预测动画</h1>
+    <nav aria-label="演示主题">
+      <button data-tab="light" aria-pressed="true"><svg><use href="#tree"/></svg>LightGBM</button>
+      <button data-tab="gnn" aria-pressed="false"><svg><use href="#net"/></svg>GNN</button>
+      <button data-tab="peaks" aria-pressed="false"><svg><use href="#chart"/></svg>高峰复盘</button>
+    </nav>
+    <button id="full" title="全屏" aria-label="全屏"><svg viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3m8 0h3a2 2 0 0 0 2-2v-3"/></svg></button>
+  </div></header>
+  <main class="shell">
+    <div class="context"><strong id="context"></strong><span>内置案例 · 仿真箱数</span></div>
+    <section class="player" aria-label="模型原理演示">
+      <div class="content">
+        <div id="stage" role="img"></div>
+        <article aria-live="polite" aria-atomic="true">
+          <div id="phase"></div>
+          <h2 id="title"></h2>
+          <p id="caption"></p>
+          <div id="calculation"></div>
+          <div id="note"></div>
+        </article>
+      </div>
+      <div class="timeline">
+        <div class="transport">
+          <button id="previous" title="上一步（←）" aria-label="上一步"><svg><use href="#prev"/></svg></button>
+          <button id="play" title="播放（空格）" aria-label="播放"><svg><use href="#start"/></svg></button>
+          <button id="nextStep" title="下一步（→）" aria-label="下一步"><svg><use href="#next"/></svg></button>
+          <select id="speed" aria-label="播放倍速" title="播放倍速"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="1.5">1.5×</option><option value="2">2×</option><option value="4">4×</option></select>
+        </div>
+        <strong id="count"></strong>
+        <input type="range" min="0" step="1" id="progress" aria-label="演示进度">
+        <button id="restart" title="回到第一步" aria-label="回到第一步"><svg><use href="#repeat"/></svg></button>
+      </div>
+    </section>
+    <nav id="chapters" aria-label="演示章节"></nav>
+    <noscript>播放动画需要启用 JavaScript。</noscript>
+  </main>
+</body>
+</html>

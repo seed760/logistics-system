@@ -505,6 +505,7 @@
   $('previous').onclick = () => seek(day - 1);
   $('following').onclick = () => seek(day + 1);
   $('play').onclick = () => timer ? stop() : start();
+  $('modelLesson').onclick = stop;
   $('speed').onchange = () => { if (timer) start(); };
   $('slider').oninput = e => seek(Number(e.target.value));
   $('showMap').onclick = () => showNetworks(true);

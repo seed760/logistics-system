@@ -63,6 +63,8 @@ class GNNForecaster:
         best_loss = float("inf")
         best_weights = None
         self.best_epoch = 0
+        self.validation_mae = []
+        self.first_update = None
         for epoch in range(1, epochs + 1):
             self.model.train()
             for indices in torch.randperm(len(train_y), generator=generator).split(64):
@@ -74,10 +76,21 @@ class GNNForecaster:
                 loss = (prediction[mask] - train_y[indices][mask]).abs().mean()
                 loss.backward()
                 optimizer.step()
+                if self.first_update is None:
+                    # Compare the same mini-batch on both sides of the first Adam step.
+                    with torch.no_grad():
+                        updated = self.model(train_h[indices], train_k[indices])
+                        target = train_y[indices][mask]
+                        self.first_update = {
+                            'windows': len(indices), 'targets': len(target),
+                            'before': loss.item() * self.scale,
+                            'after': (updated[mask] - target).abs().mean().item() * self.scale,
+                        }
             self.model.eval()
             with torch.no_grad():
                 estimate = self.model(valid_h, valid_k)
                 validation_loss = (estimate[valid_mask] - valid_y[valid_mask]).abs().mean().item()
+            self.validation_mae.append(validation_loss * self.scale)
             if validation_loss < best_loss - 1e-6:
                 best_loss = validation_loss
                 self.best_epoch = epoch

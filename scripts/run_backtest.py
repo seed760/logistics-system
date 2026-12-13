@@ -33,6 +33,14 @@ def fit_models(graph, train, validation, *, ablation):
     return models
 
 
+def fit_box_models(graph, profile):
+    def windows(seeds):
+        return combine_windows([build_windows(series, LOOKBACK, len(series.dates))
+                                for series in synthetic_training_episodes(profile, seeds)])
+
+    return fit_models(graph, windows(range(100, 132)), windows(range(500, 508)), ablation=False)
+
+
 def main():
     sales, audit, edges = load_public_sales(ROOT / "data" / "raw" / "freshretailnet-50k")
     print_json("FreshRetailNet audit", {**audit, "forecast_graph_edges": edges})
@@ -54,12 +62,8 @@ def main():
 
     scenarios = create_scenarios(sales, audit["product_id"], edges)
     profile = demand_profile(sales)
-    synthetic_train = combine_windows([build_windows(series, LOOKBACK, len(series.dates))
-                                       for series in synthetic_training_episodes(profile, range(100, 132))])
-    synthetic_valid = combine_windows([build_windows(series, LOOKBACK, len(series.dates))
-                                       for series in synthetic_training_episodes(profile, range(500, 508))])
     print("Training separate box-demand models on simulated episodes", flush=True)
-    models = fit_models(graph, synthetic_train, synthetic_valid, ablation=False)
+    models = fit_box_models(graph, profile)
     recorded = {}
     for scenario in scenarios:
         records = {}

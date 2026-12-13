@@ -39,6 +39,15 @@ header { background: white; border-bottom: 1px solid var(--line); }
 .segments button { width: 98px; font-weight: 600; color: var(--muted); }
 .segments [aria-pressed=true] { background: white; color: var(--accent); box-shadow: 0 1px 4px #24385a26; }
 .source { margin-left: auto; font-size: 13px; }
+#modelLesson { color: var(--accent); text-decoration: none; font-weight: 600; white-space: nowrap; padding: 6px 0; gap: 5px; }
+#modelLesson svg { width: 14px; fill: currentColor; }
+#modelLesson:hover { text-decoration: underline; }
+@media (max-width: 1140px) { .top { gap: 12px; flex-wrap: wrap; } }
+@media (max-width: 820px) { #modelLesson { margin-left: auto; } }
+@media (max-width: 500px) {
+  .top .source { width: 100%; justify-content: flex-end; }
+  .top .source #fileName { display: block; margin-right: auto; min-width: 0; }
+}
 #fileName { color: var(--muted); max-width: 160px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #import { font-weight: 600; padding: 7px 12px; }
 #error { padding: 10px; color: var(--red); background: #fff1f0; }
