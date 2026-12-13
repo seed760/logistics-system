@@ -1,9 +1,9 @@
-# 数据标准、组员接入规范与前后端 JSON 契约
+# 数据标准、三组预测接入规范与前后端 JSON 契约
 
 本文件作为 `D:\物流` 项目的唯一接口基准，同时服务三条开发线：
 
-1. **传统规则组（组员独立开发）**：按本文第 1–2 节实现策略函数与单测，交付后可直接挂入统一回测引擎与另外两组同口径对比。
-2. **后端算法与仿真组（LightGBM + HiGHS、GNN + HiGHS）**：按本文第 1–3 节完成数据准备、模型训练、HiGHS 求解、Stockpyl 闭环执行，并产出符合第 4 节格式的回放数据包。
+1. **预测**：同星期均值、LightGBM 和 GNN 各自预测每个区域仓未来七天的需求。
+2. **优化与仿真**：三组复用相同的 ForecastPolicy、HiGHS 求解器与 Stockpyl 仿真引擎，产出符合第 4 节格式的回放数据包。
 3. **前端可视化组（ECharts 6.0.0 离线回放页）**：按本文第 4–5 节开发可离线打开的交互回放页面，先基于符合本契约的示例数据包联调，再无缝接入后端真实回测产物。
 
 ---
@@ -22,7 +22,7 @@
 
 所有策略读取同一份场景定义文件（JSON），保证初始库存、上游到货、线路参数、外生需求路径与随机种子完全一致。首版至少内置两个预设场景：
 
-- `staggered_promo`：**错峰促销场景**（部分先行区域仓先出现促销放量，关联区域仓滞后 1–2 日放量，用于展示跨仓信号提前预警的价值）。
+- `staggered_promo`：**错峰促销场景**（不同仓分批放量。正式场景中苏州先后滞后上海 1 天、南京 4 天，不能用训练时的 1–2 天概括两轮）。
 - `steady_demand`：**平稳需求场景**（各区域仓围绕常态波动、无显著跨仓错峰冲击，用于验证模型在平稳期不会盲目过度备货）。
 
 ### 2.1 `scenario.json` 字段定义
@@ -89,9 +89,9 @@
 
 ---
 
-## 3. 组员交付规范：传统规则组（ROP）接入接口
+## 3. 三组预测与调度接口
 
-负责传统规则组（详见 [docs/01-rop.md](01-rop.md)）的组员无需自己搭建 Stockpyl 仿真或前端，只需按以下 Python 接口实现策略类并交付源码与单元测试：
+三个预测器的 `predict(history, known)` 接收过去 14 天的历史和未来七天已经公布的特征，输出形状为 `[批次, 区域仓, 7]` 的非负预测；第一格是决策日。传统组仅用历史请求和观测标记，取目标日之前 7、14 天的均值，见[同星期均值](01-weekday-highs.md)。[统一入口](../scripts/run_backtest.py)读取两份已保存的场景，分别创建 `ForecastPolicy`，通过 `before_decide=policy.set_center_stock` 传入中心仓期初库存。三组预测都交给同一 `solve_rolling` 计算整数发货计划，不能跳过求解器或先读实际未来需求。以下是策略与仿真器之间的接口：
 
 ### 3.1 策略接口签名
 
@@ -122,7 +122,7 @@ class PolicyContext:
 class PolicyDecision:
     planned_shipments: Mapping[str, int]         # {node_id: 本期计划发货非负整数箱数}
     diagnostics: Mapping[str, Any] = field(default_factory=dict)
-    # diagnostics 建议包含每仓的 mu, sigma, ip, rop_s, target_S, raw_request, urgency_u, capped_request
+    # 正式组传入 forecast_7d（仓号到七个预测值），以及求解状态和回退信息
 
 
 class ReplenishmentPolicy(Protocol):
@@ -132,7 +132,7 @@ class ReplenishmentPolicy(Protocol):
         ...
 ```
 
-### 3.2 组员交付硬性验收条件
+### 3.2 三组共用的验收条件
 
 1. **键与类型**：`planned_shipments` 必须覆盖全部 `ctx.region_ids`，值为 `int` 且 `>= 0`。
 2. **可行性约束**：
@@ -140,9 +140,9 @@ class ReplenishmentPolicy(Protocol):
    - 若设有 `receiving_capacity[i]`，须满足三组共同的保守预约上限：`planned_shipments[i] <= max(0, receiving_capacity[i] - on_hand[i] - sum(Q[i, u] for u <= t + L_i))`；
    - 总发货量 `sum(planned_shipments.values()) <= min(ctx.center_available, ctx.center_daily_outbound_capacity)`。
 3. **回归用例**：
-   - 复现 [docs/01-rop.md](01-rop.md) 中的 A/B 手算例子（中心可发 50、A/B 线路上限 30/25 时输出 `A=30, B=20`）；
-   - 覆盖 `IP_i == s_i` 边界触发、全零需求、旧欠单优先、近到与远到在途区分、同分按仓号升序、中心库存为 0 时全零输出。
-4. **无 C 盘写入**：单测不得写入系统临时目录（使用仓库根目录 `pytest.ini` 默认配置即可）。
+   - 改变第 t 天实际需求，不得影响当日及此前的预测。验证传统组在苏州 7 月 4 日的第三格预测为 18 箱、有效零不视作缺失、不同仓之间不串用历史。
+   - 对齐每仓每天需求、运力、到货、旧欠单、库存守恒、发货与求解记录；覆盖中心库存为 0 等边界。正式的三组七天预测必须来自预测器，不能依赖仿真器的缺省填充。
+4. **无 C 盘写入**：先加载 `scripts/use_local_env.ps1`，单测临时目录和缓存留在项目内。
 
 ---
 
@@ -252,10 +252,10 @@ class ReplenishmentPolicy(Protocol):
 }
 ```
 
-### 4.2 兼容传统规则组后续接入的约定
+### 4.2 正式回放与旧包兼容
 
-- `strategies` 数组支持 2 个或 3 个策略（`lightgbm_highs`、`gnn_highs`，以及后续接入的 `rop`）。
-- 当 `rop` 尚未接入时，可不出现在 `strategies` 中或标记 `"available": false`，前端自动隐藏或置灰提示“待传统规则组接入”，不报错。
+- 正式 `strategies` 包含三个可用策略：`lightgbm_highs`、`gnn_highs`、`weekday_ma_highs`。同星期均值的 `role` 是 `baseline_rule`，也使用 HiGHS。每组都有独立的逐日状态与汇总。
+- 仍支持导入 1.0.0 双组示例和带 `rop` 的旧包；只显示可用项，旧 ROP 与同星期均值不是同一个策略。
 - `actual_next_7d` 在靠近场景末尾不足 7 天时，缺失项用 `null` 补齐，前端折线图自动断线处理。
 
 ---
@@ -267,8 +267,8 @@ class ReplenishmentPolicy(Protocol):
 3. **时间轴控制器**：日期滑块、上一日/下一日、播放/暂停、速度切换，以及 `highlight_events` 关键事件跳转标签（方便答辩时一键跳到跨仓预警发生日）。
 4. **双策略并排仓网演化图（ECharts）**：左右或切换视图展示中心仓与区域仓节点状态（正常/预警/缺货着色）、运输连线动态发货量、可开关叠加的“预测图关联边”。
 5. **单仓因果链路抽屉/详情面板**：点击任意区域仓后，串联展示：
-   - **邻仓先行信号**（哪些关联仓近期出现异常增幅及边权）；
-   - **7 日预测 vs 实际需求曲线**（LightGBM vs GNN 同图对比）；
+   - **预测依据**（GNN 显示邻仓信号和边权，LightGBM 使用多仓历史和加权统计，同星期均值只看本仓）；
+   - **7 日预测 vs 实际需求曲线**（所选两种预测器同图对比）；
    - **HiGHS 本期发货计划 vs 实际发货量与求解状态**；
    - **库存、在途、到货与缺货/欠单逐日演化曲线**。
 6. **纯离线可运行**：只引用本地 `vendor/echarts/echarts.min.js` 与本地回放脚本，不依赖任何公网 CDN。

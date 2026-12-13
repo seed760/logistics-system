@@ -9,7 +9,7 @@ from .scenarios import PRESET_EVENTS
 STRATEGIES = {
     "lightgbm_highs": ("LightGBM + HiGHS", "baseline_ml"),
     "gnn_highs": ("GNN + HiGHS", "graph_ml"),
-    "rop": ("ROP", "baseline_rule"),
+    "weekday_ma_highs": ("同星期均值 + HiGHS", "baseline_rule"),
 }
 
 
@@ -74,12 +74,9 @@ def assemble_replay(scenarios: list[dict], records: dict) -> dict:
                                    "title": f"{source} 先行促销，{target} 第 {lag} 日出现需求响应"})
         strategies = []
         for name, (display_name, role) in STRATEGIES.items():
-            daily = records[sid].get(name)
-            strategy = {"strategy_id": name, "display_name": display_name, "role": role,
-                        "available": daily is not None}
-            if daily is not None:
-                strategy.update(summary_metrics=summarize(daily, scenario), daily_records=daily)
-            strategies.append(strategy)
+            daily = records[sid][name]
+            strategies.append({"strategy_id": name, "display_name": display_name, "role": role, "available": True,
+                               "summary_metrics": summarize(daily, scenario), "daily_records": daily})
         output["scenarios"].append({
             "scenario_id": sid, "title": scenario["title"],
             "subtitle": "先行仓活动与区域滞后需求" if sid == "staggered_promo" else "日均水平与周内节律",

@@ -11,8 +11,9 @@ from logistics.features import build_windows, combine_windows, forecast_metrics
 from logistics.forecast_policy import ForecastPolicy
 from logistics.models.gnn_forecaster import GNNForecaster
 from logistics.models.lgbm_forecaster import LightGBMForecaster
+from logistics.models.weekday_ma_forecaster import WeekdayMAForecaster
 from logistics.replay import assemble_replay, write_replay
-from logistics.scenarios import LEAD_TIMES, create_scenarios, demand_profile, synthetic_training_episodes, write_scenarios
+from logistics.scenarios import LEAD_TIMES, SCENARIO_IDS, demand_profile, synthetic_training_episodes
 from logistics.sim_engine import run_simulation
 
 
@@ -60,10 +61,12 @@ def main():
             "best_iteration": model.best_iteration if name == "lightgbm_highs" else model.best_epoch,
         })
 
-    scenarios = create_scenarios(sales, audit["product_id"], edges)
+    scenario_dir = ROOT / "configs" / "scenarios"
+    scenarios = [json.loads((scenario_dir / f"{name}.json").read_text(encoding="utf-8")) for name in SCENARIO_IDS]
     profile = demand_profile(sales)
     print("Training separate box-demand models on simulated episodes", flush=True)
     models = fit_box_models(graph, profile)
+    models["weekday_ma_highs"] = WeekdayMAForecaster()
     recorded = {}
     for scenario in scenarios:
         records = {}
@@ -73,7 +76,6 @@ def main():
             records[name] = run_simulation(scenario, policy, before_decide=policy.set_center_stock)
         recorded[scenario["scenario_id"]] = records
     replay = assemble_replay(scenarios, recorded)
-    write_scenarios(scenarios, ROOT / "configs" / "scenarios")
     write_replay(replay, ROOT / "frontend" / "data")
     for scenario in replay["scenarios"]:
         for strategy in scenario["strategies"]:

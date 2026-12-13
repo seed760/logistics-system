@@ -44,7 +44,8 @@ NODE_DAY = obj(
     actual_next_7d=array(nullable(BOX), HORIZON, HORIZON),
     neighbor_signals=array(obj(source=TEXT, weight=RATE, recent_delta_pct=NUMBER), 0, 2),
 )
-STRATEGY = obj(strategy_id={"enum": list(STRATEGIES)}, display_name=TEXT, role=TEXT, available=BOOL)
+# Version 1.0.0 import bundles can still carry the legacy ROP entry.
+STRATEGY = obj(strategy_id={"enum": [*STRATEGIES, "rop"]}, display_name=TEXT, role=TEXT, available=BOOL)
 STRATEGY["allOf"] = [{
     "if": {"properties": {"available": {"const": True}}},
     "then": obj(

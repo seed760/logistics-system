@@ -1,6 +1,9 @@
+import numpy as np
 import pytest
 
+from logistics import forecast_policy
 from logistics.contracts import PolicyDecision
+from logistics.models.weekday_ma_forecaster import WeekdayMAForecaster
 from logistics.sim_engine import run_simulation
 
 
@@ -69,6 +72,51 @@ def test_demand_is_revealed_after_the_decision_not_by_the_replay_curve():
     assert surge[2].demand_history['R1'][-1] == 39
     assert normal[2].backorder['R1'] == 0
     assert surge[2].backorder['R1'] == 21
+
+
+def test_weekday_forecasts_enter_shared_solver_before_stockpyl_reveals_demand(monkeypatch):
+    solve = forecast_policy.solve_rolling
+    calls = []
+
+    def record_solve(ctx, forecast, center_stock, inbound, costs):
+        result = solve(ctx, forecast, center_stock, inbound, costs)
+        calls.append((ctx, forecast, result))
+        return result
+
+    monkeypatch.setattr(forecast_policy, "solve_rolling", record_solve)
+
+    def play(second_day_demand):
+        scenario = small_scenario()
+        scenario["demands"][1]["by_node"]["R1"] = second_day_demand
+        scenario["warmup_demands"] = {"R1": list(range(14)), "R2": list(range(30, 44))}
+        regions = scenario["regions"]
+        nodes = tuple(region["node_id"] for region in regions)
+        for region in regions:
+            region.update(unit_transport_cost=1, unit_holding_cost=0.25, unit_backorder_cost=5)
+        calendar = [{"t": t, "date": date, "day_of_week": t + 2, "is_holiday": False,
+                     "announced_promo_by_node": dict.fromkeys(nodes, 0)}
+                    for t, date in enumerate(scenario["dates"])]
+        policy = forecast_policy.ForecastPolicy("weekday_ma_highs", WeekdayMAForecaster(), nodes, regions, calendar,
+                                                scenario["center"]["scheduled_inbound"])
+        calls.clear()
+        records = run_simulation(scenario, policy, before_decide=policy.set_center_stock)
+
+        assert all(day["solver"]["status"] == "optimal" for day in records)
+        for t, ((ctx, forecast, decision), day) in enumerate(zip(calls, records, strict=True)):
+            assert ctx.t == day["t"] == t
+            assert ctx.date == day["date"] == scenario["dates"][t]
+            for i, node in enumerate(nodes):
+                history = scenario["warmup_demands"][node] + [row["by_node"][node] for row in scenario["demands"][:t]]
+                assert ctx.demand_history[node] == tuple(history)
+                assert day["nodes"][node]["forecast_7d"] == forecast[i].tolist()
+                assert day["nodes"][node]["actual_shipment"] == decision.planned_shipments[node]
+        return np.stack([call[1] for call in calls])
+
+    normal, surge = play(9), play(39)
+    np.testing.assert_array_equal(normal[0], [np.arange(7) + 3.5, np.arange(7) + 33.5])
+    np.testing.assert_array_equal(normal[:2], surge[:2])
+    np.testing.assert_array_equal(normal[:, 1], surge[:, 1])
+    np.testing.assert_array_equal(surge[2, 0] - normal[2, 0], [0, 0, 0, 0, 0, 0, 15])
 
 
 def test_stockpyl_initial_customer_backlog_pipeline_and_center_inbound():

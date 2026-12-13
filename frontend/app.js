@@ -3,9 +3,10 @@
 
   const $ = id => document.getElementById(id);
   const presets = ['staggered_promo', 'steady_demand'];
-  const strategies = ['lightgbm_highs', 'gnn_highs', 'rop'];
+  const defaults = ['lightgbm_highs', 'gnn_highs'];
+  const weekday = 'weekday_ma_highs';
+  const usesGraph = st => st.strategy_id === 'gnn_highs';
   const colors = ['#2463d4', '#7a4fc6'];
-  const pending = '待传统规则组接入';
   const charts = new Map();
   let scene, pair, region, timer = null, day = 0, peakDemand;
 
@@ -43,7 +44,7 @@
       check(s.highlight_events.every(e => ids.has(e.focus_node) && Number.isInteger(e.t) && e.t >= 0
         && e.t < s.dates.length && s.dates[e.t] === e.date), '关键事件与时间轴不匹配。');
       const active = s.strategies.filter(st => st.available);
-      check(strategies.slice(0, 2).every(k => active.some(st => st.strategy_id === k)), '缺少 LightGBM 或 GNN 策略。');
+      check(defaults.every(k => active.some(st => st.strategy_id === k)), '缺少 LightGBM 或 GNN 策略。');
       for (const st of active) {
         const m = st.summary_metrics;
         check(m && [m.stockout_boxes, m.ending_backorders, m.total_cost, m.holding_cost, m.transport_cost, m.fallback_days].every(qty)
@@ -80,7 +81,7 @@
     const scenes = presets.map(id => bundle.scenarios.find(s => s.scenario_id === id));
     $('scenes').replaceChildren(...scenes.map(s => {
       const button = element('button', s.title);
-      button.title = s.description;
+      button.title = s.highlight_events.length ? s.highlight_events.map(event => `${event.date} · ${event.title}`).join('\n') : s.description;
       button.onclick = () => selectScene(s);
       return button;
     }));
@@ -94,20 +95,16 @@
     const { network, dates, strategies: entries, highlight_events: events } = scene;
     const available = id => entries.find(st => st.strategy_id === id && st.available);
     const retained = pair.map(st => available(st.strategy_id));
-    pair = retained.length && retained.every(Boolean) ? retained : strategies.slice(0, 2).map(available);
+    pair = retained.length && retained.every(Boolean) ? retained : defaults.map(available);
     // Keep line weights comparable across the whole replay, including strategy swaps.
     peakDemand = pair[0].daily_records.reduce((peak, d) =>
       Math.max(peak, ...network.regions.map(r => d.nodes[r.node_id].demand)), 1);
     [...$('scenes').children].forEach((btn, i) => btn.setAttribute('aria-pressed', presets[i] === scene.scenario_id));
     $('span').textContent = `${dates[0]} 至 ${dates.at(-1)} · ${dates.length} 天`;
-    $('rop').textContent = available('rop') ? '' : `ROP · ${pending}`;
+    const choices = [...defaults, weekday, 'rop'].map(available).filter(Boolean);
     pair.forEach((_, i) => {
       const select = $('strategy' + i);
-      select.replaceChildren(...strategies.map(id => {
-        const option = new Option(available(id)?.display_name || `ROP · ${pending}`, id);
-        option.disabled = !available(id);
-        return option;
-      }));
+      select.replaceChildren(...choices.map(st => new Option(st.display_name, st.strategy_id)));
       select.onchange = () => {
         const selected = available(select.value);
         if (selected === pair[1 - i]) pair[1 - i] = pair[i];
@@ -135,6 +132,7 @@
   }
 
   function renderMetrics() {
+    $('edges').disabled = !pair.some(usesGraph);
     const rows = document.querySelectorAll('tbody tr');
     rows.forEach(row => { while (row.cells.length > 1) row.deleteCell(1); });
     const data = pair.map(({ summary_metrics: m, strategy_id, display_name }, i) => {
@@ -308,7 +306,7 @@
       row.setAttribute('aria-label', `${title}，A/B 实发 ${a[id].actual_shipment}、${b[id].actual_shipment}，期末欠单 ${a[id].backorder_end}、${b[id].backorder_end}`);
       $('dailyRows').append(row);
     });
-    if ($('edges').checked) {
+    if ($('edges').checked && pair.some(usesGraph)) {
       const seen = new Set();
       for (const { source, target } of edges) {
         const from = locations.get(source), to = locations.get(target);
@@ -370,7 +368,7 @@
         locations.set(node_id, { x, y, sign });
       });
 
-      if ($('edges').checked) {
+      if ($('edges').checked && usesGraph(st)) {
         for (const edge of edges) {
           const from = locations.get(edge.source), to = locations.get(edge.target);
           const angle = Math.atan2(to.y - from.y, to.x - from.x);
@@ -461,7 +459,8 @@
     const [node] = nodes;
     $('region').value = region;
     $('lead').textContent = `${scene.dates[day]} · 需求 ${node.demand} 箱 · 提前期 ${meta.lead_time} 天 · 运能 ${meta.lane_daily_capacity} 箱/日`;
-    const signals = nodes.find(n => n.neighbor_signals.length)?.neighbor_signals || [];
+    const graph = pair.findIndex(usesGraph);
+    const signals = nodes[graph]?.neighbor_signals || [];
     $('signals').replaceChildren(...signals.map(signal => {
       const source = scene.network.regions.find(r => r.node_id === signal.source);
       const entry = element('div');
@@ -469,7 +468,16 @@
         element('p', `边权 ${number(signal.weight, 3)}　近期增幅 ${number(100 * signal.recent_delta_pct, 1, true)}%`));
       return entry;
     }));
-    if (!signals.length) $('signals').append(element('p', '该仓没有关联邻仓。'));
+    if (graph >= 0) {
+      $('signals').prepend(element('p', `${graph ? 'B' : 'A'} · GNN 邻仓先行信号`));
+      if (!signals.length) $('signals').append(element('p', '该仓没有关联邻仓。'));
+    }
+    pair.forEach((st, i) => {
+      if (usesGraph(st)) return;
+      const source = st.strategy_id === weekday ? '同星期均值：取本仓目标日前 7、14 天的实际需求均值，不用邻仓信息。'
+        : st.strategy_id === 'lightgbm_highs' ? 'LightGBM：用多仓历史和邻仓加权统计做判断，不传递神经网络消息。' : st.display_name;
+      $('signals').append(element('p', `${i ? 'B' : 'A'} · ${source}`));
+    });
 
     const dates = Array.from({ length: 7 }, (_, i) => new Date(Date.parse(scene.dates[day]) + i * 86400000).toISOString().slice(0, 10));
     drawLines('forecast', dates, [

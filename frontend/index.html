@@ -36,7 +36,7 @@
   <div class="wrap" role="alert" id="error" hidden></div>
   <main class="wrap" id="dashboard" hidden>
     <section aria-labelledby="summary">
-      <div class="row heading"><h2 id="summary">全周期对比</h2><span id="span"></span><span class="end" id="rop"></span></div>
+      <div class="row heading"><h2 id="summary">全周期对比</h2><span id="span"></span></div>
       <div class="frame scroll">
         <table aria-label="两种策略全周期指标与差值">
           <caption><span>指标</span><span>A</span><span>B</span><span>B − A</span></caption>
@@ -74,7 +74,7 @@
           <b>当日实发 · 箱</b>
           <span>正常</span><span>预警</span><span>缺货</span>
         </div>
-        <label class="row end"><input id="edges" type="checkbox" role="switch">预测关联（非运输）</label>
+        <label class="row end"><input id="edges" type="checkbox" role="switch">GNN 预测关联（非运输）</label>
       </div>
       <div id="demandView" class="frame">
         <div class="mapPanel">
@@ -113,7 +113,7 @@
         <button class="row end" id="back"><svg><use href="#up"/></svg>仓网</button>
       </div>
       <div class="frame detail-grid">
-        <article><h3>邻仓先行信号</h3><div id="signals"></div></article>
+        <article><h3>预测依据</h3><div id="signals"></div></article>
         <article><h3>7 日需求预测与实际 <small>箱</small></h3><div class="curve" id="forecast"></div></article>
         <article><h3>本期发货 <small>箱</small></h3><div id="shipments"></div></article>
       </div>
