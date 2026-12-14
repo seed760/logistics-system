@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'">
+  <title>LightGBM · 一分钟看懂经验如何变成预测</title>
+  <style>
+    :root { --ink:#182c45; --muted:#52687f; --blue:#215ed2; --line:#dae3ed; color:var(--ink); background:#fbfcff; font:17px/1.55 'Segoe UI','Microsoft YaHei',system-ui,sans-serif; }
+    * { box-sizing:border-box; }
+    body,h1,p { margin:0; }
+    body { min-height:100dvh; display:grid; grid-template-rows:auto 1fr auto; }
+    header,footer { background:white; }
+    header { border-bottom:1px solid var(--line); }
+    footer { border-top:1px solid var(--line); }
+    .row,main { width:min(94%,1120px); margin:auto; }
+    .row,button,.brand,a { display:flex; align-items:center; gap:10px; }
+    header .row { height:62px; }
+    .brand { font-size:21px; font-weight:700; }
+    .brand svg { color:var(--blue); }
+    a { margin-left:auto; text-decoration:none; color:var(--muted); font-size:15px; font-weight:600; gap:4px; }
+    a:hover { color:var(--blue); }
+    svg.icon { width:21px; height:21px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+    button,select { cursor:pointer; color:inherit; background:none; border:0; font:inherit; border-radius:6px; justify-content:center; padding:0; }
+    button { width:42px; height:42px; }
+    button:not(:disabled):hover,select:hover { background:#eaf1ff; color:var(--blue); }
+    button:disabled { cursor:default; opacity:.32; }
+    :focus-visible { outline:3px solid var(--blue); outline-offset:3px; }
+    #play { background:var(--blue); color:white; border-radius:50%; width:48px; height:48px; }
+    #play:hover { background:#1545a3; color:white; }
+    #speed { font-size:16px; padding:6px; }
+    #clock { font-variant-numeric:tabular-nums; color:var(--muted); margin-left:auto; font-size:15px; }
+    main { text-align:center; padding:14px 0; }
+    #part { font-weight:650; color:var(--blue); font-size:16px; }
+    h1 { font-size:38px; line-height:1.35; margin:5px 0 0; text-wrap:balance; }
+    #drawing { display:block; width:100%; height:clamp(250px,100dvh - 402px,485px); margin:6px auto; }
+    #caption { font-weight:500; font-size:23px; margin:auto; max-width:36em; min-height:3.1em; text-wrap:balance; }
+    nav.row { display:grid; grid-template-columns:repeat(6,1fr); padding-top:9px; gap:6px; }
+    nav button { position:relative; border-radius:0; color:var(--muted); font-size:15px; width:100%; }
+    nav [aria-current=step] { color:var(--blue); font-weight:700; }
+    nav button::before,nav button::after { content:''; position:absolute; inset:0 0 auto; height:4px; background:var(--line); }
+    nav button::after { background:var(--blue); transform:scaleX(var(--progress,0)); transform-origin:left; }
+    .transport { padding:1px 0 14px; }
+    @media(min-width:1600px) and (min-height:920px){ h1 {font-size:45px} #caption {font-size:27px} }
+    @media(max-width:760px){
+      h1 {font-size:26px} #part {font-size:14px} #caption {font-size:19px; min-height:4.65em; padding:0 8px; max-width:25em}
+      .brand {font-size:18px} a {font-size:14px} header .row {height:54px}
+      #drawing {height:auto; margin:20px auto}
+      nav.row {gap:3px} nav button {font-size:14px} .transport {gap:3px; padding-bottom:10px}
+      .transport button {width:36px} #play {height:42px; width:42px} #speed {font-size:14px; padding:4px 0} #clock {font-size:13px}
+    }
+    @media(max-width:370px){ #clock {font-size:12px} .transport {gap:0} h1 {font-size:22px} #caption {font-size:17px} }
+    @media(max-height:600px) and (orientation:landscape){
+      header {display:none} main {padding:4px 0} h1 {font-size:22px} #part {display:none}
+      #drawing {height:max(140px,100dvh - 208px); margin:0 auto} #caption {font-size:16px; min-height:3.1em; max-width:40em}
+      nav.row {padding-top:3px} nav button {height:30px} .transport {padding-bottom:2px} #play {height:38px; width:38px}
+    }
+  </style>
+</head>
+<body>
+  <!-- Lucide icons, ISC license, Copyright (c) Lucide Contributors. -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="tree" viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="6" rx="1"/><path d="M12 8v4M5 16v-4h14v4"/><rect x="2" y="16" width="6" height="6" rx="1"/><rect x="16" y="16" width="6" height="6" rx="1"/></symbol>
+    <symbol id="back" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7M5 12h14"/></symbol>
+    <symbol id="run" viewBox="0 0 24 24"><path d="M6 3 20 12 6 21Z" fill="currentColor"/></symbol>
+    <symbol id="pause" viewBox="0 0 24 24"><path d="M6 4h3v16H6zM15 4h3v16h-3z" fill="currentColor"/></symbol>
+    <symbol id="repeat" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 1 9 9 9 9 0 0 1-6.7-3M3 4v8h8"/></symbol>
+    <symbol id="prev" viewBox="0 0 24 24"><path d="M19 20 9 12l10-8z M5 19V5"/></symbol>
+    <symbol id="next" viewBox="0 0 24 24"><path d="M5 20 15 12 5 4z M19 19V5"/></symbol>
+    <symbol id="expand" viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3m8 0h3a2 2 0 0 0 2-2v-3"/></symbol>
+  </svg>
+  <header><div class="row">
+    <div class="brand"><svg class="icon"><use href="#tree"/></svg>LightGBM</div>
+    <a href="./models.html"><svg class="icon"><use href="#back"/></svg>22 步详解</a>
+    <button id="full" title="全屏" aria-label="全屏"><svg class="icon"><use href="#expand"/></svg></button>
+  </div></header>
+  <main aria-live="polite">
+    <div id="part"></div><h1 id="headline"></h1>
+    <svg id="drawing" viewBox="0 0 680 300" role="img"></svg>
+    <p id="caption"></p>
+  </main>
+  <footer>
+    <nav class="row" aria-label="分幕"></nav>
+    <div class="row transport">
+      <button id="previous" title="上一幕" aria-label="上一幕"><svg class="icon"><use href="#prev"/></svg></button>
+      <button id="play" title="播放" aria-label="播放"><svg class="icon"><use href="#run"/></svg></button>
+      <button id="forward" title="下一幕" aria-label="下一幕"><svg class="icon"><use href="#next"/></svg></button>
+      <button id="restart" title="回到开头" aria-label="回到开头"><svg class="icon"><use href="#repeat"/></svg></button>
+      <select id="speed" aria-label="播放倍速"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="1.5">1.5×</option><option value="2">2×</option></select>
+      <span id="clock"></span>
+    </div>
+  </footer>
+  <script>
+  (() => {
+    'use strict';
+    const $ = id => document.getElementById(id);
+    const ink='#182c45', blue='#215ed2', green='#007b61', red='#bb4032', grey='#52687f';
+    const mint='#d9f4ea', blush='#ffebe6', wash='#e6efff', line='#bdcde0';
+    const text=(x,y,s,c=ink,size=29)=>`<text x="${x}" y="${y}" dy=".35em" text-anchor="middle" font-size="${size}" font-weight="650" fill="${c}">${s}</text>`;
+    const rect=(x,y,w,h,c,r=7)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${c}"/>`;
+    const path=(d,c=blue,w=4)=>`<path d="${d}" stroke="${c}" stroke-linecap="round" stroke-linejoin="round" stroke-width="${w}" fill="none"/>`;
+    const label=(x,y,w,s,c=blue,bg=wash)=>rect(x-w/2,y-29,w,58,bg)+text(x,y,s,c);
+    const arrow=(x,y)=>path(`M${x} ${y}h53m-13-13 13 13-13 13`,grey);
+    const move=(delay,content,dx=0,dy=12)=>`<g data-at="${delay}" data-x="${dx}" data-y="${dy}">${content}</g>`;
+    const leaf=(x,y,up)=>label(x,y,148,up?'↑ 调高':'↓ 调低',up?green:red,up?mint:blush);
+
+    function experience() {
+      return rect(26,94,145,100,'#bfd3f3')+rect(35,85,145,100,'#d9e6fc')+
+        rect(44,76,145,100,wash)+[98,124,150].map(y=>path(`M62 ${y}h13m14 0h77`,blue,6)).join('')+
+        text(106,230,'旧样本')+move(650,arrow(215,145),-20,0)+
+        move(1200,label(355,145,142,'初始回答'))+
+        move(2100,path('M426 145H464V69H505',green)+leaf(583,69,true),-12,0)+
+        move(3000,path('M464 145V221H505',red)+leaf(583,221,false),-12,0);
+    }
+
+    // The same question tree is drawn twice: first to learn, then to apply a single path.
+    function decision(predict) {
+      const branch=(d,active)=>path(d,predict&&!active?line:blue,5);
+      return text(340,24,predict?'新样本':'旧样本',grey,26)+
+        move(300,label(340,81,196,'问题一'))+
+        move(1100,branch('M340 110V137H115V208',false)+branch('M340 137H462V162',true))+
+        move(1700,label(462,176,191,'问题二'))+
+        move(2300,branch('M462 205V220H339V237',true)+branch('M462 220H585V237',false))+
+        `<g opacity="${predict?.3:1}">${move(1450,leaf(115,238,false))}${move(2800,leaf(585,266,false))}</g>`+
+        move(3100,leaf(339,266,true),0,-20)+
+        (predict ? move(3800,text(114,78,'走一条路',blue,26))+move(4500,text(572,78,'取一次修正',green,26)) : '');
+    }
+
+    function forest() {
+      return [118,340,562].map((x,i)=>move(i*1100,
+        path(`M${x} 51v38h-54v36m54-36h54v36`,blue,5)+rect(x-16,26,32,32,blue)+
+        rect(x-77,119,46,40,mint)+rect(x+31,119,46,40,blush)+
+        text(x-54,138,'+',green)+text(x+54,138,'−',red)+
+        text(x,201,['第一次修正','再修正','继续修正'][i],ink,26)+
+        (i?arrow(x-137,72):''))).join('')+
+        move(3900,path('M65 232v16H615v-16',line,3)+text(340,275,'用验证集选出表现最好的一版',blue,26));
+    }
+
+    function gain() {
+      return text(340,28,'取一列特征，试不同的分界线',ink,28)+
+        [true,true,true,false,false,false].map((up,i)=>{
+          const x=90+100*i, c=up?green:red;
+          return move(200+i*150,rect(x-37,78,74,72,up?mint:blush)+
+            text(x,112,up?'↑':'↓',c,41));
+        }).join('')+
+        move(1700,path('M340 63V166',blue,5),-100,0)+
+        move(3100,path('M52 172v14h276v-14',green)+text(190,218,'要调高',green))+
+        move(3100,path('M352 172v14h276v-14',red)+text(490,218,'要调低',red))+
+        move(4400,text(340,273,'比较分裂增益，选得分高的问题',blue,26));
+    }
+
+    function correction() {
+      return label(137,68,180,'真实需求')+text(267,68,'−',ink,37)+label(395,68,180,'当前回答')+
+        move(900,text(518,68,'=',ink,32)+label(602,68,120,'残差',green,mint))+
+        move(1900,path('M602 98v29H150v31',line,4))+
+        move(2600,text(150,190,'残差中位数',green)+text(264,190,'×')+text(365,190,'学习率',blue))+
+        move(3500,arrow(435,190)+label(580,190,138,'修正量',green,mint))+
+        move(4400,text(340,267,'这片叶子记住了该加减多少',grey,26));
+    }
+
+    const scenes=[
+      ['起点','LightGBM 像一台经验提取器','先给出一个初始回答，再从旧样本里学：什么情况下要调高，什么情况下要调低？',experience],
+      ['分组','把经验写成一棵树','按样本特征提问，把不同情况分开。问题连成决策树，每条路尽头的叶子记下一种改法。',()=>decision(false)],
+      ['修正','一棵树改一次','每加一棵树，就修正前面的回答。用另留的样本检验效果，持续没有进步就停下来。',forest],
+      ['提问','机器怎么挑问题？','梯度告诉我们该往哪边改。把调整方向相同的样本分到一起，分开修正就更有效。',gain],
+      ['叶子','每次该改多少？','在同一片叶子里，先算每道题还差多少。取这些差的中位数，再乘学习率，只改一小步。',correction],
+      ['预测','用旧经验，预测新需求','新样本沿着每棵树的问题走到一片叶子。把各棵树留下的修正加到初始回答上，就得到预测。',()=>decision(true)]
+    ];
+
+    const stage=$('drawing'), nav=document.querySelector('nav');
+    const step=10000, total=step*scenes.length;
+    const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+    let index=-1, elapsed=0, playing=false, last=0, frame=0, animations=[];
+    const time=ms=>`${Math.floor(ms/60000)}:${String(Math.floor(ms/1000)%60).padStart(2,'0')}`;
+    function render(i) {
+      index=i;
+      const [,title,caption,draw]=scenes[i];
+      $('part').textContent=`${i<3?'它在做什么':'它怎么做到'} · ${i+1} / ${scenes.length}`;
+      $('headline').textContent=title;
+      $('caption').textContent=caption;
+      stage.setAttribute('aria-label',title+'。'+caption);
+      stage.innerHTML=draw();
+      animations=[...stage.querySelectorAll('[data-at]')].map(g=>{
+        const {at,x,y}=g.dataset;
+        const a=g.animate([{transform:`translate(${x}px,${y}px)`,opacity:0},{transform:'none',opacity:1}],
+          {delay:Number(at),duration:640,fill:'both',easing:'ease-out'});
+        a.pause();
+        return a;
+      });
+      [...nav.children].forEach((button,j)=>button.setAttribute('aria-current',i===j?'step':'false'));
+      $('previous').disabled=i===0;
+      $('forward').disabled=i===scenes.length-1;
+    }
+    function paint() {
+      const i=Math.min(scenes.length-1,Math.floor(elapsed/step));
+      if(index!==i) render(i);
+      const t=elapsed-i*step;
+      for(const a of animations) a.currentTime=playing&&!reduced.matches?t:step;
+      [...nav.children].forEach((b,j)=>b.style.setProperty('--progress',j<i?1:j>i?0:playing||elapsed===total?t/step:1));
+      $('clock').textContent=`${time(elapsed)} / ${time(total)}`;
+    }
+    function tick(now) {
+      elapsed=Math.min(total,elapsed+(now-last)*Number($('speed').value));
+      last=now;
+      paint();
+      if(elapsed===total) stop();
+      else frame=requestAnimationFrame(tick);
+    }
+    function control(id,name) {
+      $(id).title=name;
+      $(id).setAttribute('aria-label',name);
+    }
+    function stop() {
+      playing=false;
+      cancelAnimationFrame(frame);
+      control('play',elapsed===total?'重新播放':'播放');
+      $('play').querySelector('use').setAttribute('href',elapsed===total?'#repeat':'#run');
+    }
+    function jump(i) {
+      elapsed=Math.max(0,Math.min(scenes.length-1,i))*step;
+      stop();
+      paint();
+    }
+    $('play').onclick=()=>{
+      if(playing) return stop();
+      if(elapsed===total) elapsed=0;
+      playing=true;
+      control('play','暂停');
+      $('play').querySelector('use').setAttribute('href','#pause');
+      last=performance.now();
+      frame=requestAnimationFrame(tick);
+    };
+    scenes.forEach(([name],i)=>{
+      const button=document.createElement('button');
+      button.textContent=name;
+      button.onclick=()=>jump(i);
+      nav.append(button);
+    });
+    $('previous').onclick=()=>jump(index-1);
+    $('forward').onclick=()=>jump(index+1);
+    $('restart').onclick=()=>jump(0);
+    $('full').hidden=!document.fullscreenEnabled;
+    $('full').onclick=async()=>{
+      try {
+        if(document.fullscreenElement) await document.exitFullscreen();
+        else await document.documentElement.requestFullscreen();
+      } catch { $('full').hidden=true; }
+    };
+    document.addEventListener('fullscreenchange',()=>control('full',document.fullscreenElement?'退出全屏':'全屏'));
+    document.addEventListener('visibilitychange',()=>{if(document.hidden) stop()});
+    document.addEventListener('keydown',e=>{
+      if(e.altKey||e.ctrlKey||e.metaKey||e.target.matches('select')) return;
+      if(e.key==='ArrowLeft') $('previous').click();
+      else if(e.key==='ArrowRight') $('forward').click();
+      else if(e.code==='Space'&&!e.target.matches('button,a')) $('play').click();
+      else return;
+      e.preventDefault();
+    });
+    jump(0);
+  })();
+  </script>
+</body>
+</html>

@@ -27,6 +27,14 @@ button svg, a svg { width: 19px; height: 19px; fill: none; stroke: currentColor;
 header { background: white; border-bottom: 1px solid var(--line); }
 .top { min-height: 68px; gap: 22px; }
 .top a { padding-left: 0; }
+.top .short-link { color: var(--accent); gap: 4px; white-space: nowrap; padding-right: 0; }
+@media (max-width: 760px) {
+  .top .short-link { font-size: 14px; }
+  .top .short-link svg { display: none; }
+}
+@media (max-width: 380px) {
+  .top h1 { display: none; }
+}
 h1 { font-size: 20px; border-left: 1px solid var(--line); padding-left: 22px; }
 .top nav { margin-left: auto; border-radius: 7px; padding: 3px; background: #edf1f7; gap: 2px; }
 .top nav button { min-width: 118px; font-weight: 600; color: var(--muted); }
