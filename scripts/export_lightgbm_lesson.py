@@ -67,6 +67,21 @@ def warehouse_gains(first_path, features, labels, base):
     return groups, members[membership[:, 1]], branch["split_gain"]
 
 
+def split_examples(train, features, labels, node, step):
+    # Four selected Suzhou rows for hand calculation, not a fitted split.
+    rows = []
+    for row in (44, 114, 1654, 1619):
+        batch, region, offset = np.unravel_index(row, train.mask.shape)
+        np.testing.assert_equal([region, offset], [node, step])
+        yesterday = train.history[batch, region, -1, 0]
+        known = train.known[batch, region, offset]
+        np.testing.assert_equal(features[row, [1, 898, 901, 902]], [1, known[5], known[-1], step + 1])
+        np.testing.assert_equal(labels[row], train.target[batch, region, offset])
+        rows.append(dict(row=row, yesterday=int(yesterday), saturday=int(known[5]),
+                         promo=int(known[-1]), demand=int(labels[row])))
+    return rows
+
+
 def export():
     sales, _, edges = load_public_sales(ROOT / "data/raw/freshretailnet-50k")
     profile = demand_profile(sales)
@@ -141,7 +156,8 @@ def export():
 
     lesson = dict(trainCount=len(labels), validCount=len(valid_labels), base=base, learningRate=learning_rate,
                   patience=patience, bestIteration=best, trainMAE=train_mae, validMAE=valid_mae, groups=groups,
-                  histogram=histogram, residualMedians=residual_medians)
+                  histogram=histogram, residualMedians=residual_medians, featureCount=features.shape[1],
+                  examples=split_examples(train, features, labels, node, step))
     payload = json.dumps(lesson, allow_nan=False, separators=(",", ":"))
     (DATA / "lightgbm_lesson.js").write_text(f"window.LGBM_LESSON = {payload};\n", encoding="utf-8")
     print(f"Training/validation targets: {len(labels)}/{len(valid_labels)}, base: {base}, rate: {learning_rate}")

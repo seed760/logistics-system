@@ -28,7 +28,8 @@ def old_lesson():
 
 def test_training_and_validation_curves(lesson, old_lesson):
     assert set(lesson) == {"trainCount", "validCount", "base", "learningRate", "patience", "bestIteration",
-                           "trainMAE", "validMAE", "groups", "histogram", "residualMedians"}
+                           "trainMAE", "validMAE", "groups", "histogram", "residualMedians",
+                           "featureCount", "examples"}
     assert lesson["trainCount"] == 29120
     assert lesson["validCount"] == 7280
     assert lesson["base"] == 19
@@ -41,6 +42,18 @@ def test_training_and_validation_curves(lesson, old_lesson):
     assert best == valid.argmin() + 1 == len(old_lesson["light"]["totals"]) == 183
     assert len(train) == len(valid) == best + lesson["patience"] == 208
     assert (train[best - 1], valid[best - 1]) == pytest.approx((1.95808923, 2.07232128))
+
+
+def test_classroom_split_examples(lesson):
+    assert lesson["featureCount"] == 903
+    rows = lesson["examples"]
+    assert [(r["row"], r["yesterday"], r["saturday"], r["promo"], r["demand"]) for r in rows] == [
+        (44, 12, 0, 0, 14), (114, 14, 1, 0, 17), (1654, 18, 0, 1, 24), (1619, 20, 0, 1, 24)]
+    gradients = np.sign(lesson["base"] - np.array([r["demand"] for r in rows]))
+    def score(g):
+        return g.sum() ** 2 / len(g)
+    gains = [score(gradients[:i]) + score(gradients[i:]) - score(gradients) for i in (1, 2, 3)]
+    assert gains == pytest.approx([4 / 3, 4, 4 / 3])
 
 
 def test_warehouse_split_gains_and_branch_sizes(lesson, old_lesson):

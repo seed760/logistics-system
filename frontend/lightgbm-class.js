@@ -4,7 +4,7 @@ window.createLightClass = function (data, ui) {
   const {light, history, target, slide, num, count, map, repeat, text, box, dot, path,
     animate, arrow, heading, foot, ink, grey, blue, green, red, line, white} = ui;
   const {trainCount, validCount, base, learningRate, patience, bestIteration, trainMAE, validMAE,
-    groups, histogram, residualMedians} = data;
+    groups, histogram, residualMedians, examples, featureCount} = data;
   const {trees, totals} = light;
   const route = trees[0].path;
   const leafSize = route.at(-1).kept;
@@ -22,6 +22,93 @@ window.createLightClass = function (data, ui) {
   const move = (html,x,y,delay) => `<g class="lgb-travel" style="--x:${x}px;--y:${y}px;animation-delay:${delay}s">${html}</g>`;
   const firstUpdate = signed(learningRate * residualMedians[0]);
 
+  // Opening storyboard. All quantities refer to the same simulation as the later close-ups.
+  function parcel(x,y) {
+    return box(x,y,39,32,'#ffdc9b','#ae7225',3) + box(x+15,y,9,14,'#da9b41','none',0) +
+      path(`M${x+5} ${y+25}h10`,'#91601e',2);
+  }
+
+  function warehouse() {
+    return heading('周四 · 苏州仓','周六的需求还不知道') +
+      path('M24 157L166 76L308 157 M38 153V341H294V153',ink,6) +
+      box(57,163,218,178,wash,line) + path('M28 342H306',ink,5) +
+      mark(166,132,'苏州',ink,23) +
+      repeat(base,i=>move(parcel(61+i%5*43,305-Math.floor(i/5)*42),0,-64,.07*i)) +
+      arrow(320,244,362,244,blue,true,4) +
+      animate(box(379,114,195,215,white,line) + box(379,114,195,53,blue) +
+        mark(476,140,'7 月 6 日',white,23) + text(476,201,'先猜',22,grey) +
+        mark(476,263,`${base} 箱`,blue,48),1.3) +
+      foot('先有一个起点，再从旧记录里学着改',ink);
+  }
+
+  function opposite() {
+    return heading('第一棵树 · 同一批周六练习','节选两个仓') +
+      band(300,88,262,`都先猜 ${base} 箱`) +
+      map([groups[0],groups[2]],(g,i)=>{
+        const y = 179+i*121, n = g.below+g.equal+g.above, high = g.below > g.above;
+        const c = high ? red : green;
+        return animate(mark(69,y,names[g.id],ink,26) +
+          text(122,y-22,`${n} 次里，${high?g.below:g.above} 次猜${high?'高':'低'}了`,22,ink,550,'start') +
+          box(122,y+5,302,23,'#e6ebf1') +
+          animate(box(122,y+5,302*(high?g.below:g.above)/n,23,c),.4+i*.95,'sweep') +
+          arrow(470,y+(high?-24:24),470,y+(high?24:-24),c,false,5) +
+          mark(532,y,high?'调低':'调高',c,25),.2+i*.95);
+      }) + foot('一起加，会让上海更偏；一起减，杭州更偏',ink);
+  }
+
+  function branchStory() {
+    return heading('第一棵树 · 只画出其中一支','练习按情况分开') +
+      band(300,82,270,'是上海仓吗？',ink,white,26) +
+      animate(path('M300 107V132H102V166 M300 132H405V166',blue,4) +
+        band(102,191,154,'是 · 上海',red,blush) + band(405,191,290,'否，再问是苏州吗？'),.6) +
+      animate(path('M405 216V242H306V272 M405 242H499V272',blue,4) +
+        band(306,296,161,'是 · 苏州',blue,wash) + band(499,296,161,'否 · 杭州',green,mint),1.5) +
+      animate(mark(102,251,'往下调',red,25) + mark(306,355,`${firstUpdate} 箱`,blue,28) +
+        mark(499,355,'往上调',green,25),2.3);
+  }
+
+  // A miniature tree stands for one fixed set of questions, not its full topology.
+  function sapling(x,y,color) {
+    return path(`M${x} ${y}v19h-29v22 M${x} ${y+19}h29v22`,color,4) +
+      dot(x,y,10,color) + dot(x-29,y+41,8,white,color) + dot(x+29,y+41,8,color);
+  }
+
+  function moreTrees() {
+    const down = totals.findIndex((v,i)=>i>1 && v<totals[i-1]);
+    const y = i=>320-200*(totals[i]-base)/(totals[down-1]-base);
+    const x = i=>77+i*45;
+    return heading('同一道苏州题 · 逐次修改','单位：箱') +
+      animate(mark(78,90,'先往上调',green,24) + sapling(78,134,green)) +
+      path('M32 320H568',line,2) + dot(32,320,8,ink) + mark(52,356,`起点 ${base}`,ink,22) +
+      map(totals.slice(0,down+1),(_,i)=>{
+        const c=i===down?red:green;
+        return animate(path(`M${x(i-1)} ${i?y(i-1):320}L${x(i)} ${y(i)}`,c,5)+
+          dot(x(i),y(i),i===down?10:7,c,white),.23*i);
+      }) + animate(mark(x(0)+15,y(0)-37,totals[0],green,22),.5) +
+      animate(text(x(down-1),80,`第 ${down} 棵 · ${num(totals[down-1])}`,23,ink,650),.23*(down-1)) +
+      animate(arrow(x(down),y(down)+19,x(down),213,red,false,4) +
+        mark(456,243,`第 ${down+1} 棵 · ${num(totals[down])}`,red,24) +
+        text(456,282,'这次往回调',23,red,650),.23*down+.4) +
+      foot('一个点代表加一棵树后的预测，纵向放大了变化',grey);
+  }
+
+  function newOrder() {
+    return heading('7 月 4 日 · 收到新题','苏州仓') +
+      box(32,63,536,97,white,line) + box(32,63,8,97,blue) +
+      mark(135,95,'7 月 6 日',ink,25) + text(135,131,'周六',22,grey) +
+      path('M232 80V144') + text(318,95,'本仓促销',22,grey) + mark(318,131,'未公布',ink,22) +
+      path('M406 80V144') + text(487,95,'实际需求',22,grey) + mark(487,131,'？',ink,29) +
+      map([0,1,2,bestIteration-1],(i,j)=>{
+        const x=78+j*148;
+        return animate(sapling(x,212,blue) + text(x,292,`第 ${i+1} 棵`,22,ink,600) +
+          (j ? (j===3 ? mark(x-74,235,'…',grey) : arrow(x-103,234,x-45,234,blue,true,3)) : ''),.5*j);
+      }) + animate(band(300,364,396,`合起来预测 ${num(prediction)} 箱`,white,blue,28),2.4);
+  }
+
+  function story(i,title,caption,point,note,draw) {
+    return slide('先看故事',`看懂大意 · ${i} / 5`,title,caption,point,note,draw);
+  }
+
   function sets() {
     return heading('一个仓 · 一个目标日', '一条预测题') +
       map([
@@ -36,43 +123,78 @@ window.createLightClass = function (data, ui) {
       }) + foot('训练和验证有标签，独立场景最后才对答案',grey);
   }
 
-  function directions() {
-    return heading('第一轮 · 三道练习算例','单位：箱') +
-      band(300,89,248,`都先猜 ${base}`) +
-      map([base-3,base,base+3],(actual,i) => {
-        const x = 110+190*i, color = [red,grey,green][i];
-        return animate(arrow(300,124,x,170,line,true,4) + text(x,202,`真实 ${actual}`,24),.3) +
-          animate(mark(x,258,['高估','相等','低估'][i],color,26) +
-            mark(x,319,signed(Math.sign(base-actual)),color,44),1+i*.5);
-      }) + foot('梯度 = 预测减真实的符号',ink);
+  const values = examples.map(e=>e.yesterday);
+  const gradients = examples.map(e=>Math.sign(base-e.demand));
+  const cuts = values.slice(1).map((v,i)=>(v+values[i])/2);
+  const tone = g => g>0 ? red : g<0 ? green : grey;
+
+  function matrix() {
+    const xs = [46,147,260,362,441,531];
+    return heading(`训练表 · ${count(trainCount)} 行 × ${featureCount} 列`,'苏州 · 第 3 天') +
+      box(14,67,449,261,white,line) + box(478,67,106,261,mint) +
+      animate(box(91,67,112,261,wash,blue),1.7) +
+      map(['题','昨天需求','周六','促销','…','答案'],(s,i)=>mark(xs[i],95,s,i===1?blue:i===5?green:ink,22)) +
+      map(examples,(e,i)=>animate(path(`M24 ${121+i*50}H453`,line,1) +
+        map(['ABCD'[i],e.yesterday,e.saturday,e.promo,'…',e.demand],(v,j)=>
+          text(xs[j],147+i*50,v,24,j===1?blue:j===5?green:ink,600)),.3*i)) +
+      animate(mark(235,366,'特征：做判断的线索',blue,23) + mark(530,366,'标签',green,23),1.4);
   }
 
-  // Same four invented examples on both panels; no scores from this toy set.
-  const values = [8,12,16,20];
+  function directions() {
+    return heading(`这四题都先猜 ${base} 箱`,'第一轮 · 只看方向') +
+      map(['题','实际','猜得怎样','梯度','要怎么改'],(s,i)=>text([47,146,278,406,526][i],88,s,22,grey)) +
+      map(examples,(e,i)=>{
+        const g=gradients[i], c=tone(g), y=145+i*59;
+        return animate(box(18,y-25,564,50,g>0?blush:mint) + mark(47,y,'ABCD'[i],ink,23) +
+          mark(146,y,e.demand,ink,25) + mark(278,y,g>0?'猜高了':'猜低了',c,23),i*.32) +
+          animate(mark(406,y,signed(g),c,26)+mark(526,y,g>0?'↓ 调低':'↑ 调高',c,23),1.4+i*.22);
+      }) + foot('刚好猜中时，梯度记作 0',grey);
+  }
+
   function thresholds() {
-    return heading('小算例 · 昨天本仓需求','特征值 / 箱') +
+    return heading('取出一列 · 昨天需求','同四题 / 箱') +
       text(300,88,'把这一列从小到大排好',23) + path('M60 211H540') +
       map(values,(v,i) => {
         const x = 75+150*i;
-        return animate(mark(x,152,v,blue,36) + dot(x,211,9,blue),i*.24) +
+        return animate(mark(x,152,`${'ABCD'[i]}  ${v}`,blue,30) + dot(x,211,9,blue),i*.24) +
           (i === 0 ? '' : animate(path(`M${x-75} 185v59`,green,3) +
-            mark(x-75,276,(values[i-1]+v)/2,green,29),.9+i*.38));
-      }) + animate(band(300,351,380,'例如：(12 + 16) ÷ 2 = 14',green,mint),2.35);
+            mark(x-75,276,cuts[i-1],green,29),.9+i*.38));
+      }) + animate(band(300,351,404,`例如：(${values[1]} + ${values[2]}) ÷ 2 = ${cuts[1]}`,green,mint),2.35);
   }
 
-  function sendApart() {
-    return heading('同一算例 · 试切在 14','红：高估　绿：低估') +
-      band(300,145,274,'昨天需求 ≤ 14？') +
-      map(['是 · 往下调','否 · 往上调'],(s,i) => {
-        const x = 153+294*i, c = i ? green : red;
-        return animate(arrow(300,178,x,235,c,true,4) + box(x-122,249,244,100,i ? mint : blush) +
-          text(x,320,s,22,c,650),.35);
-      }) + map(values,(v,i) => {
-        const x = 102 + Math.floor(i/2)*294 + i%2*102;
-        return text(111+i*126,72,v,24,grey) + move(mark(x,279,`${v}  ${i<2?'+1':'−1'}`,i<2?red:green,23),
-          111+i*126-x,-180,.85+i*.25);
-      }) + foot('分开后，每组都能朝同一方向改',green);
+  // Hand calculation for this unweighted L1 configuration; four rows cannot form a real leaf.
+  function score(gs) {
+    return gs.reduce((sum,g)=>sum+g,0)**2/gs.length;
   }
+
+  function trial(k) {
+    const parts = [gradients.slice(0,k+1),gradients.slice(k+1)];
+    const [a,b] = parts.map(score), before = score(gradients);
+    const gain = a+b-before;
+    const frame = slide('长出分支','手算实验 · 四条记录','分界线放在哪里？',
+      k===1 ? '左边都要调低，右边都要调高。梯度不再互相抵消，这种分法在三种里得分最高。' :
+        `看${k===0?'右':'左'}边，既有要调高的，也有要调低的。把它们放在同一组，两个方向会互相抵消。`,
+      `组得分 = 梯度和的平方 ÷ 题数\n增益 = 左组得分 + 右组得分 − 原组得分`,
+      '增益衡量分开调整有多划算，不是少错几箱。这里只练算法，正式训练不会拿四条记录单独长树。',()=>
+        heading(`昨天需求 ≤ ${cuts[k]} 箱？`,'题号 · 昨天需求') +
+        map(values,(v,i)=>mark(90+140*i,79,`${'ABCD'[i]}  ${v}`,blue,25)) +
+        path(`M${160+140*k} 52v55`,ink,3) +
+        map(parts,(gs,j)=>{
+          const x=155+j*290, total=gs.reduce((s,g)=>s+g,0);
+          return box(x-137,128,274,138,white,line) + text(x,151,j?'否 · 右组':'是 · 左组',20,grey) +
+            map(gs,(g,h)=>{
+              const q=j?k+1+h:h, pos=x+(h-(gs.length-1)/2)*85;
+              return move(mark(pos,193,`${'ABCD'[q]} ${signed(g)}`,tone(g),23),90+140*q-pos,-88,.14*q);
+            }) + animate(text(x,239,`(${signed(total)})² ÷ ${gs.length} = ${num(score(gs))}`,21,ink,650),1.1);
+        }) + animate(mark(300,311,`增益：${num(a)} + ${num(b)} − ${before} = ${num(gain)}`,blue,25),1.65));
+    frame.controls='<div class="lgb-trees">'+map(cuts,(v,i)=>
+      `<button data-state="${i||''}" aria-pressed="${i===k}">切在 ${v}</button>` )+'</div>';
+    frame.duration=6000;
+    if (k!==1) frame.auto=k===0?'2':'1';
+    return frame;
+  }
+  const splitTrial=trial(0);
+  splitTrial.states={'1':trial(1),'2':trial(2)};
 
   const winner = groups.reduce((a,b) => a.gain > b.gain ? a : b);
   const city = names[winner.id];
@@ -158,6 +280,19 @@ window.createLightClass = function (data, ui) {
         return animate(text(x,92,s,24) + mark(x,147,n,c,35) + band(x,208,256,t,c,i?mint:wash),.4*i) +
           arrow(x,249,300,319,c,true,5) + repeat(5,j=>move(dot(260+16*j+16*i,334,6,c),x-300,-85,.7+.16*j));
       }) + animate(foot(`下一轮仍有 ${count(trainCount)} 个训练目标`,blue),1.9);
+  }
+
+  function residualExample() {
+    const rows = [[14,16],[20,15],[24,23]];
+    return heading('假设下一棵树把三题分到一起','示意 / 箱') +
+      map(['实际','当前预测','还差多少'],(s,i)=>text(92+203*i,82,s,23,grey)) +
+      map(rows,([actual,guess],i)=>{
+        const y=139+i*60, r=actual-guess;
+        return animate(mark(92,y,actual,ink)+mark(188,y,'−',grey)+mark(295,y,guess,ink)+
+          mark(398,y,'=',grey)+mark(498,y,signed(r),r>0?green:red),i*.5);
+      }) + animate(path('M30 297H570') + text(107,348,'残差排序',23,ink) +
+        map(rows.map(([a,b])=>a-b).sort((a,b)=>a-b),(v,i)=>i===1 ?
+          band(353,348,97,signed(v),white,blue,26):mark(353+(i-1)*128,348,signed(v),grey,26)),1.8);
   }
 
   function rounds() {
@@ -253,31 +388,56 @@ window.createLightClass = function (data, ui) {
   }
 
   return [
-    slide('准备练习','训练前 · 分三批题','哪些答案可以用？',
+    story(1,'周六，苏州仓要几箱？',
+      `假如你负责备货，先从过去的记录里挑一个居中的数：${base} 箱。什么情况下，你会把这个数调高或调低？`,
+      '可以把 LightGBM 想成一个“经验提取器”。',
+      '它先从有答案的旧题里学怎么改，再把学到的办法用在新题上。',warehouse),
+    story(2,'每个仓都多猜一箱，行吗？',
+      `翻开一批条件相近的旧题。同样猜 ${base} 箱，上海常常嫌多，杭州却常常不够。给所有仓一起加一箱，反而会让不少题错得更远。`,
+      '先把需要不同改法的情况分开。',
+      '这是训练记录中的一个分组，不代表上海总比杭州需求低。',opposite),
+    story(3,'把经验写成一棵树',
+      '每问一个是非题，旧记录就分成两路。几次分岔连在一起，就成了一棵决策树。每条路的尽头叫叶子。',
+      `走到这片苏州叶子，就给原来的预测加 ${Number(firstUpdate)} 箱。`,
+      '一条经验有两部分：什么情况下用，以及用时加减多少。',branchStory),
+    story(4,'改过一次，还猜得偏吗？',
+      '再拿改过的预测和旧题答案比较。哪里还偏，就再长一棵树去补。新树可以往回调，之前的树原样保留。',
+      '每棵新树都在修正前面所有树合起来的预测。',
+      '另外留一批题检验效果。继续加树也没进步时，就选回表现最好的一版。',moreTrees),
+    story(5,'不看答案，也能用经验',
+      '现在轮到苏州这道新题。只看当时知道的线索，在每棵树上走一条路，取出一个学好的数，把它们加起来。',
+      '训练时学会怎么改，预测时照着改。',
+      `这就是 ${bestIteration} 棵树给出的预测。回到第一棵树：它怎么知道该问什么，又为什么只加 ${Number(firstUpdate)} 箱？`,newOrder),
+    slide('拆开原理','拆开原理 · 分三批题','哪些答案可以用？',
       '一道题问一个仓在某一天需要几箱。训练题有真实需求作标签，验证题帮我们挑模型。独立场景留到最后考试。',
       `32 段 × 26 个预测日 × 5 仓 × 7 天\n= ${count(trainCount)} 个训练目标`,
       '同一个目标日可以从不同日期预测，所以这些题并不独立。',sets),
-    slide('准备练习','训练 · 初始预测','每道练习先猜多少？',
-      `把训练答案排序，中间是 ${base} 箱。所有题都从这里起步。先只看猜高还是猜低，暂时不管差多少。`,
+    slide('拆开原理','训练 · 读表','模型能看到哪些线索？',
+      '一行是一道题，一列是一种线索，叫特征。这里选了四道苏州题，都从决策日算起预测第 3 天。周六和促销两列里，1 表示是，0 表示否。',
+      `${count(trainCount)} 行 × ${featureCount} 列特征\n真实需求是另放的答案，叫标签。`,
+      '这张数表叫特征矩阵。昨天需求取自苏州的历史记录，昨天是指做预测的前一天。',matrix),
+    slide('拆开原理','训练 · 初始预测','先看方向，还是看差多少？',
+      `把全部训练答案排序，中间的数是 ${base} 箱，叫中位数。用它起步，再看每题猜高还是猜低。`,
       '高估 +1　相等 0　低估 −1',
-      '这是绝对误差的梯度。+1 表示猜高了，修正时反而要往下调。',directions),
+      '这里对绝对误差按预测值求导，得到梯度。正号表示再加会更错，所以应该往下调。',directions),
     slide('长出分支','训练 · 找候选阈值','树的问题从哪来？',
-      '从表里取一列已知信息，叫作特征。相邻的不同数值之间可以划线，试问这一列是否小于或等于这条线。',
-      '昨天需求 ≤ 14 箱？',
-      '中点只是小算例。实际 LightGBM 会先把相近的数值分箱，再试分箱边界。',thresholds),
-    slide('长出分支','训练 · 评比分法','为什么这样分有用？',
-      '本来有的题要往上改，有的要往下改，挤在一起会互相抵消。分开后，每边可以各改各的。',
-      '每组得分 = 梯度和² ÷ 题数\n增益 = 两边得分之和 − 原组得分',
-      '增益是比较候选分法的分数，不是实际少错了几箱。',sendApart),
+      '人先决定提供哪些线索。机器再从每列取值中找分界线，叫阈值。把列名和阈值合起来，就成了一道是非题。',
+      `比如：昨天需求 ≤ ${cuts[1]} 箱？`,
+      '这里取相邻值的中点来手算。实际训练会先把数值按范围归入各档，叫分箱，再试档与档之间的边界。',thresholds),
+    splitTrial,
     quiz,
     slide('长出分支','训练 · 第 1 棵树 · 第五问',`${leafSize} 道题从哪来？`,
       '“是上海仓”和“是苏州仓”是两列独立的是非题。不是上海，仍可能是苏州或杭州，所以要再问一次。',
       `上海标记 0 → ${count(question.kept)} 题\n苏州标记 1 → ${leafSize} 题`,
-      '走到不再分叉的地方就叫到达叶子。这里全是训练目标，不是验证集。',splitWarehouses),
+      '树会优先拆增益最高的叶子。这里每棵最多 15 片叶，每片至少 20 题；没有合适的分法也会停。',splitWarehouses),
     slide('逐棵修正','训练 · 算出叶值',`为什么看第 ${rank} 位？`,
       `按真实需求排序，正中间是 ${median.demand} 箱。大家先前都猜 ${base}，所以带符号残差的中位数是 ${median.demand} − ${base} = ${medianValue} 箱。`,
       `${medianValue} × 学习率 ${learningRate} → ${firstUpdate}\n${base} ${firstUpdate} = ${totals[0]} 箱`,
-      '残差 = 真实 − 当前预测。这里取中位数，不是平均误差。柱高代表题数。',distribution),
+      '残差 = 真实 − 当前预测。学习率决定这轮走多远，0.05 就是只走 5%。柱高代表题数。',distribution),
+    slide('逐棵修正','手算实验 · 预测已不同','还能直接取需求中位数吗？',
+      '第一轮大家都猜一样多，才可以先取需求中位数再减初猜。后来每道题都改过了，要先一行一行算差，再把这些差排序。',
+      `中间的残差是 +1 箱\n这片叶子统一加 ${learningRate} × 1 = ${learningRate} 箱`,
+      '三道假设题只说明算法。真实需求的中位数是 20 箱，不能把三题的预测都改成 20。',residualExample),
     slide('逐棵修正','训练 · 全体更新','其他练习去哪了？',
       '每道题都落到某一片叶。每片叶按自己的残差中位数算出修正，再给里面每道题加上同一个数。',
       `${count(leafSize)} + ${count(trainCount-leafSize)} = ${count(trainCount)} 题`,
@@ -303,7 +463,7 @@ window.createLightClass = function (data, ui) {
       `第一棵的 ${trees[0].leaf} 已经包含初猜 ${base}。后面只加修正，不再加一次基准，也不用除以树的数量。`,
       `${trees[0].leaf} ${signed(trees[1].leaf)} ${signed(trees[2].leaf)} …\n≈ ${num(prediction)} 箱`,
       '曲线是同一道题的累计预测，不是训练误差。预测也不是直接的发货量。',()=>chart(false)),
-    slide('对答案','独立场景 · 7 月 6 日','少估多少，就欠多少吗？',
+    slide('闭卷预测','对答案 · 7 月 6 日','少估多少，就欠多少吗？',
       `实际需求 ${target.demand} 箱。两天前发的货今天到，加上期初库存，共满足 ${stock.demand_met_from_stock} 箱。当天没有旧欠单。`,
       `少估 ${target.demand} − ${num(prediction)} ≈ ${error} 箱\n欠单 ${target.demand} − ${stock.demand_met_from_stock} = ${stock.backorder_end} 箱`,
       '预测误差比较预测和需求，欠单还取决于库存、到货和旧欠单。',reveal),
