@@ -122,6 +122,30 @@ h2 { font-size: 26px; line-height: 1.38; text-wrap: balance; }
   #chapters { gap: 2px; margin: 10px 0; }
   #chapters button { flex-direction: column; white-space: normal; padding: 6px 1px; gap: 0; line-height: 1.5; font-size: 13px; }
 }
+@keyframes lgb-travel {
+  from { transform: translate(var(--x),var(--y)); opacity: 0; }
+  25% { opacity: 1; }
+}
+.lgb-travel { animation: lgb-travel .83s ease-in-out both; }
+.lgb-scene {
+  position: relative;
+  width: min(100%, calc(clamp(390px, 100dvh - 316px, 665px) * 10 / 7));
+  aspect-ratio: 10 / 7;
+}
+#stage .lgb-scene svg { position: absolute; height: 100%; }
+.lgb-scene button { color: var(--accent); font-weight: 650; padding: 0; font-size: 19px; }
+.lgb-cities, .lgb-trees { display: grid; grid-template-columns: repeat(3,1fr); gap: 4%; position: absolute; inset: 76% 3% 12%; }
+.lgb-trees { inset: 86% 3% 2%; }
+.lgb-cities button, .lgb-trees button { border: 1px solid var(--accent); background: white; }
+.lgb-cities button:disabled { opacity: 1; border-color: var(--line); color: var(--muted); }
+.lgb-scene button[aria-pressed=true] { color: white; background: var(--accent); }
+.lgb-reveal { position: absolute; inset: 89% 31% 0; }
+@media (max-width: 900px) {
+  .lgb-scene { width: min(100%,635px); }
+}
+@media (max-width: 590px) {
+  .lgb-scene button { font-size: 14px; }
+}
 @media (prefers-reduced-motion: reduce) {
   #stage * { animation: none !important; }
   .fade { opacity: .18; }

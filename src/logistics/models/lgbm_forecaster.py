@@ -47,19 +47,31 @@ class LightGBMForecaster:
         ], axis=-1)
         return features.reshape(batch * nodes * horizon, -1)
 
-    def fit(self, train: Windows, validation: Windows):
+    def fit(self, train: Windows, validation: Windows, *, evaluation=None):
         features = self._features(train.history, train.known)
         valid_features = self._features(validation.history, validation.known)
         train_mask, valid_mask = train.mask.ravel(), validation.mask.ravel()
+        train_set = lgb.Dataset(features[train_mask], label=train.target.ravel()[train_mask])
+        valid_set = lgb.Dataset(valid_features[valid_mask], label=validation.target.ravel()[valid_mask])
+        early_stopping = lgb.early_stopping(25, verbose=False)
+        callbacks = [early_stopping]
+        valid_sets = [valid_set]
+        valid_names = None
+        if evaluation is not None:
+            valid_sets = [train_set, valid_set]
+            valid_names = ["training", "validation"]
+            callbacks.append(lgb.record_evaluation(evaluation))
         self.model = lgb.train(
             {"objective": "regression_l1", "metric": "mae", "learning_rate": 0.05,
              "num_leaves": 15, "min_data_in_leaf": 20, "num_threads": 2,
              "seed": self.seed, "deterministic": True, "force_col_wise": True, "verbosity": -1},
-            lgb.Dataset(features[train_mask], label=train.target.ravel()[train_mask]),
+            train_set,
             num_boost_round=280,
-            valid_sets=[lgb.Dataset(valid_features[valid_mask], label=validation.target.ravel()[valid_mask])],
-            callbacks=[lgb.early_stopping(25, verbose=False)],
+            valid_sets=valid_sets,
+            valid_names=valid_names,
+            callbacks=callbacks,
         )
+        self.early_stopping_rounds = early_stopping.stopping_rounds
         self.best_iteration = self.model.best_iteration
         return self
 

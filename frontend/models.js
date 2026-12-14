@@ -53,69 +53,6 @@
       `<path transform="translate(${x2} ${y2}) rotate(${a * 180 / Math.PI})" d="M0 0L-13 7V-7Z" fill="${color}"/>`;
   }
 
-  function splitDiagram() {
-    const root = light.trees[0].path[0];
-    const groups = [root.count - root.kept, root.kept];
-    return heading('第 1 棵树 · 第一次分裂', '训练样本数') +
-      label(300, 87, 210, count(root.count) + ' 个目标', blue, true) +
-      text(300, 139, '14 天前，邻仓加权需求大于 0 吗？', 21, ink, 650) +
-      map(groups, (n, i) => {
-        const x = i ? 439 : 161, color = i ? blue : green;
-        return animate(arrow(300, 169, x, 223, color, true, 5) +
-          text(x, 186, i ? '是' : '否', 20, color, 700) +
-          label(x, 254, 174, count(n), color) +
-          repeat(15, j => animate(dot(x - 56 + j % 5 * 28, 298 + Math.floor(j / 5) * 21, 7,
-            j < Math.round(n / root.count * 15) ? color : '#e3eaf2'), .4 + j * .045)), .22);
-      }) + foot('每组再找条件，直到没有合适的分法或达到上限', grey);
-  }
-
-  const questions = {
-    11: ['邻仓需求大于 0？', '先看最早一天的邻仓', '历史窗口从 6 月 20 日开始。那天上海要 13 箱，杭州要 17 箱。按两仓的关联权重算，结果大于零，走右边。'],
-    901: ['本仓公布促销？', '苏州有活动通知吗？', '这轮只标记了先行仓的活动。虽然苏州之后也会放量，7 月 6 日的苏州促销标记却是 0，所以走左边。'],
-    898: ['目标日是周六？', '再看星期几', '7 月 6 日是星期六，这在做预测时已经知道。周六这一列取值为 1，走右边。'],
-    0: ['目标仓是上海？', '这是上海的单子吗？', '五个仓共用同一套树。模型用五列 0 或 1 标记目标仓，这一次上海那一列是 0，走左边。'],
-    1: ['目标仓是苏州？', '找到苏州的落点', '苏州这一列取值为 1，走右边。至此已经到达叶子，也就是这棵树给出数值的地方。'],
-    2: ['目标仓是杭州？'],
-  };
-  function treePath(step) {
-    const tree = light.trees[0];
-    const x = i => i % 2 ? 356 : 244, y = i => 68 + i * 57;
-    let graph = heading('第 1 棵树 · 苏州的路径', '两侧数字为训练样本数');
-    for (let i = 0; i <= step; i++) {
-      const b = tree.path[i], side = b.left ? 1 : -1;
-      const other = x(i) + side * 191;
-      const off = path(`M${x(i)} ${y(i)}L${other} ${y(i+1)}`, grey) +
-        label(other, y(i+1), 102, count(b.count - b.kept), grey);
-      if (i === step) graph += animate(off, .55, 'fade');
-      const branch = path(`M${x(i)} ${y(i)}L${x(i+1)} ${y(i+1)}`, blue, 4, i === step ? 'draw' : '') +
-        text(x(i+1) - side * 33, y(i) + 23, b.left ? '否' : '是', 17, blue, 700);
-      graph += branch;
-    }
-    for (let i = 0; i <= step; i++) {
-      const b = tree.path[i];
-      graph += label(x(i), y(i), 191, questions[b.feature][0], blue, i === step);
-      graph += text(x(i) + (b.left ? -1 : 1) * 136, y(i), count(b.count), 17, grey);
-    }
-    const last = step === tree.path.length - 1;
-    return graph + animate(label(x(step+1), y(step+1), 191, last ? `叶子  ${num(tree.leaf)} 箱` :
-      count(tree.path[step].kept) + ' 个样本', green, true), .55) +
-      foot(last ? '807 个训练目标落在这里' : `已走过 ${step + 1} / 5 个分裂条件`, blue);
-  }
-
-  function corrections(n) {
-    return heading('各棵树的贡献', '单位：箱') + map(light.trees, (tree, i) => {
-      const x = 106 + i * 194;
-      const drawn = i < n;
-      const color = drawn ? blue : line;
-      const shape = path(`M${x} 104l-44 46m44 -46l44 46m-88 0l-27 40m27 -40l27 40m61 -40l-27 40m27 -40l27 40`, color, 2.5) +
-        map([[0,104],[-44,150],[44,150],[-71,190],[-17,190],[17,190],[71,190]], ([dx,y]) => dot(x+dx,y,9,y === 190 ? color : white,color));
-      const treeLabel = text(x, 65, `第 ${i + 1} 棵`, 18, drawn ? ink : grey, 600);
-      const output = drawn ? text(x, 239, (i && tree.leaf >= 0 ? '+' : '') + num(tree.leaf, [2,4,6][i]), 25, blue, 700) : '';
-      return treeLabel + (i === n - 1 ? animate(shape) + animate(output, .5) : shape + output);
-    }) + path('M45 272H555') + animate(text(300, 318, `累计  ${num(light.totals[n - 1], [2,4,6][n-1])} 箱`, 30, blue, 700), .85) +
-      foot('树形为简图，贡献来自本次预测', grey);
-  }
-
   function curve(validation) {
     const series = validation ? neural.validation : light.totals;
     const best = validation ? neural.best : series.length;
@@ -294,41 +231,17 @@
       `${target.demand} − ${num(v)} ≈ ${num(target.demand-v)} 箱`,
       '这是仿真中事后算出的预测误差。欠了几箱还要看原有库存、到货和旧欠单。', () => sevenDays(model, true));
   }
-  const lightSlides = [
-    slide('训练分裂','训练 · 学习怎么提问','一棵树怎样长出来？',
-      '把不同仓、不同日期的训练记录放在一起。LightGBM 试着用不同条件分组，优先选预计能让整体预测误差下降更多的分法。这是第一棵树实际选中的问题。',
-      '32 段 × 26 个预测日 × 5 仓 × 7 天\n= 29,120 个训练目标',
-      '同一天的需求可能被不同预测日重复用到。这些目标并不独立。每棵树最多长出 15 个最终分组，叫作叶子。', splitDiagram),
-    ...light.trees[0].path.map((b, i) => {
-      const [, title, caption] = questions[b.feature];
-      return slide('走决策树',`预测 · 第 1 棵树 · 判断 ${i+1}/5`,title,caption,
-        `输入 ${num(b.value,b.feature === 11 ? 2 : 0)} ${b.left ? '≤' : '>'} 阈值 ≈ 0，向${b.left ? '左' : '右'}走\n${count(b.count)} → ${count(b.kept)} 个训练目标`,
-        i === 0 ? '淡出的是这次没走的分支，换一条记录还可能用到。模型本身没有删掉它。' :
-        i === 1 ? '标记为 0 表示没有公布本地活动，不等于一定不会有需求冲击。' :
-        '树已经训练好。这里在按已有条件查找，不是拿 7 月 6 日的答案重新训练。', () => treePath(i));
-    }),
-    slide('逐棵修正','预测 · 第一棵树','这片叶子给出多少箱？',
-      '一条记录在每棵树中只到达一个叶子。第一棵树给出的数已经包含模型的初始估计，后面每棵树只需要补一个差值。',
-      `第一棵树：${num(light.trees[0].leaf)} 箱`,
-      '叶子上的数是训练得到的预测贡献，不是样本数量，也不是发货指令。', () => corrections(1)),
-    slide('逐棵修正','训练原理 · 第二棵树','上一棵树哪里还不准？',
-      '训练时，模型根据已有预测和训练答案的偏差，学习下一棵树。目标是让绝对误差整体变小。预测时，把新树查到的修正量加上去。',
-      '19.05 + 0.0475 = 19.0975 箱',
-      '学习率 0.05 控制每次修正的幅度。这里读到的是已缩小的贡献，不要再乘一次。', () => corrections(2)),
-    slide('逐棵修正','预测 · 第三棵树','之前的树还算数吗？',
-      '算数。第三棵树也从自己的树根出发，找到一个叶子。把它的数加到前两棵的合计上。修正有时为正，也可以为负。',
-      '19.0975 + 0.045125\n= 19.142625 箱',
-      '这叫梯度提升。每一步都在已有模型的基础上改进，而不是让多棵树各投一票。', () => corrections(3)),
-    slide('逐棵修正','预测 · 累加所有树',`为什么停在 ${light.totals.length} 棵？`,
-      '训练时另留一批题做验证。连续 25 轮验证误差都没刷新最好成绩，就停止加树，取验证效果最好的版本。图中是这个版本对苏州这一单的累计预测。',
-      `第 1 棵 ${num(light.totals[0])} → 第 ${light.totals.length} 棵 ${num(predictions[0])} 箱`,
-      '纵轴放大了不足一箱的波动。这不是训练误差曲线，更不是朝着 7 月 6 日的答案逼近。', () => curve(false)),
-    slide('七天预测','预测 · 7 月 4 日','为什么取第三格？',
-      '历史只看到 7 月 3 日。把不同目标日的日历和预测跨度交给同一组树，得到七个数。今天就是第一格，运输要两天，所以今天发货对应第三格。',
-      `7 月 4 日出发 → 7 月 6 日到\n预计需求 ${num(predictions[0])} 箱`,
-      '预测可以带小数。调度器还要考虑其他仓的需求和运力，最后决定发多少整箱。', () => sevenDays(0,false)),
-    answer(0),
-  ];
+  function lightLesson() {
+    try {
+      return window.createLightClass(window.LGBM_LESSON, {light, history, target, slide,
+        num, count, map, repeat, text, box, dot, path, animate, arrow, heading, foot,
+        ink, grey, blue, green, red, line, white});
+    } catch {
+      return [slide('课堂数据', 'LightGBM', '课堂数据未能载入',
+        '请检查本地课堂脚本与数据包，其他页签仍可使用。', 'data/lightgbm_lesson.js', '',
+        () => text(300, 210, '暂时无法展示训练过程', 26, grey))];
+    }
+  }
 
   const {first, validation, best, local, weights, incoming} = neural;
   const gnnSlides = [
@@ -390,11 +303,11 @@
       '欠单受库存、运输、到货和历史缺口共同影响。判断模型有没有猜中，应把提前两天的预测和目标日需求直接对比。',debt),
   ];
 
-  const topics = {light: lightSlides, gnn: gnnSlides, peaks};
+  const topics = {light: lightLesson(), gnn: gnnSlides, peaks};
   const tabs = [...document.querySelectorAll('[data-tab]')];
   const speed = () => Number($('speed').value);
   const duration = 10000;
-  let slides, index, timer, remaining, started, pace;
+  let slides, index, timer, remaining, started, pace, current;
   const motion = () => $('stage').getAnimations({subtree:true});
 
   function transport() {
@@ -422,20 +335,23 @@
       if (a.playState === 'paused') a.play();
     }
     timer = setTimeout(() => {
-      show(index+1);
+      if (current.auto) show(index, current.auto);
+      else show(index+1);
       if (index < slides.length-1) start();
     }, remaining/pace);
     transport();
   }
 
-  function show(i) {
+  function show(i, state = '') {
     stop();
     index = Math.min(slides.length-1, Math.max(0, i));
-    remaining = duration;
-    const current = slides[index];
+    current = slides[index].states?.[state] || slides[index];
+    remaining = current.duration || duration;
     for (const id of ['phase','title','caption','calculation','note']) $(id).textContent = current[id];
     $('stage').setAttribute('aria-label', current.title + '。' + current.calculation);
-    $('stage').innerHTML = `<svg viewBox="0 0 600 420" aria-hidden="true">${current.draw()}</svg>`;
+    $('stage').setAttribute('role', current.controls ? 'group' : 'img');
+    const svg = `<svg viewBox="0 0 600 420" aria-hidden="true">${current.draw()}</svg>`;
+    $('stage').innerHTML = current.controls ? `<div class="lgb-scene">${svg}${current.controls}</div>` : svg;
     for (const a of motion()) a.playbackRate = speed();
     $('progress').value = index;
     $('progress').setAttribute('aria-valuetext', `第 ${index+1} 步：${current.title}`);
@@ -467,6 +383,14 @@
   }
 
   tabs.forEach(tab => tab.onclick = () => select(tab.dataset.tab));
+  $('stage').onclick = event => {
+    const button = event.target.closest('button[data-state]');
+    if (!button) return;
+    const playing = !!timer;
+    show(index, button.dataset.state);
+    if (playing) start();
+    if (!event.detail) $('stage').querySelector('button[aria-pressed=true],button:not(:disabled)')?.focus();
+  };
   $('previous').onclick = () => show(index-1);
   $('nextStep').onclick = () => show(index+1);
   $('progress').oninput = e => show(Number(e.target.value));

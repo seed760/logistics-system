@@ -33,7 +33,7 @@
 
 从回放页顶部进入「预测动画」，也可以直接双击 `frontend/models.html`。可自动播放、暂停、调速、拖动进度或按左右方向键逐步讲解。动画固定使用内置的 35 天仿真案例，不跟随回放页导入的其他 JSON。
 
-- **LightGBM**：第一棵树的实际分裂路径、样本数和叶子贡献，随后展示逐棵累加的预测。淡出的是这次没有走的分支。后续树形为简图。
+- **LightGBM，15 步互动课堂**：第 5 步先猜上海、苏州、杭州哪个仓应该单独分出，再揭晓分裂增益。第 7 步从 807 个训练目标手算叶子的修正量，第 10 步比较训练和验证曲线。第 13 步可切换前三棵树查看同一道题的实际路径，第 15 步才揭晓苏州当天的需求。
 - **GNN**：先看真实第一批训练数据更新前后的平均绝对误差和逐轮验证曲线，再看苏州预测时的记忆值、邻仓加权和七天预测。网络层的圆点数为示意，数据来自模型运算。
 - **高峰复盘**：两个场景共用训练好的箱数模型。苏州两轮响应分别滞后上海 1 天、南京 4 天；训练时的错峰间隔仅为 1 至 2 天。按两天运输时间对齐预测与需求，最后再解释欠单。
 
@@ -68,8 +68,9 @@ python scripts/fetch_inputs.py --verify-only
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 .\.venv\Scripts\python.exe scripts/run_backtest.py
-# 如需重建讲解数据：复用箱数模型的训练流程，核对苏州七天预测后仅更新 model_lesson.js
+# 可选：先导出两种模型的预测轨迹，再复算 LightGBM 分裂、残差和验证曲线
 .\.venv\Scripts\python.exe scripts/export_model_lesson.py
+.\.venv\Scripts\python.exe scripts/export_lightgbm_lesson.py
 .\.venv\Scripts\python.exe -m pytest -q
 ```
 
