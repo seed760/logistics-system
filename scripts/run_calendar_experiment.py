@@ -88,9 +88,9 @@ def main():
     train, valid = windows(range(100, 132)), windows(range(500, 508))
     assert (train.mask.sum(), valid.mask.sum()) == (29120, 7280)
     summary, details = [], []
-    for mode in ("base", "calendar", "zeros"):
-        models = fit_models(graph, replace(train, known=add_calendar(train.known, mode)),
-                            replace(valid, known=add_calendar(valid.known, mode)), ablation=False)
+    for mode in ("base", "calendar", "zeros", "timing", "timing_zeros"):
+        models = fit_models(graph, replace(train, known=add_calendar(train.known, mode, train.history)),
+                            replace(valid, known=add_calendar(valid.known, mode, valid.history)), ablation=False)
         if mode == "base":
             models[RULE] = WeekdayMAForecaster()
         for scene, scenario in scenarios.items():

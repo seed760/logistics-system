@@ -70,8 +70,15 @@
 
   const pairs = {
     base: defaults, calendar: defaults.map(id => id + '_calendar'),
-    lightgbm: [defaults[0], defaults[0] + '_calendar'], gnn: [defaults[1], defaults[1] + '_calendar']
+    timing: defaults.map(id => id + '_timing')
   };
+
+  function comparison(key) {
+    if (pairs[key]) return pairs[key];
+    const index = key === 'lightgbm' ? 0 : 1;
+    const versions = $('revision').value === 'timing' ? ['calendar', 'timing'] : ['base', 'calendar'];
+    return versions.map(version => pairs[version][index]);
+  }
 
   function renderExperiment() {
     const experiment = scene.experiment;
@@ -79,13 +86,16 @@
     if (!experiment) return;
     const [a, b] = pair;
     const ids = pair.map(st => st.strategy_id);
-    for (const button of $('compare').children) {
-      button.setAttribute('aria-pressed', pairs[button.dataset.pair].every((id, i) => ids[i] === id));
+    if (a.model && a.model === b.model && [a.mode, b.mode].includes('calendar')) {
+      $('revision').value = [a.mode, b.mode].includes('timing') ? 'timing' : 'calendar';
+    }
+    for (const button of $('compare').querySelectorAll('button')) {
+      button.setAttribute('aria-pressed', comparison(button.dataset.pair).every((id, i) => ids[i] === id));
     }
     $('sceneBrief').textContent = {
       linked: '只公布发起仓的活动', planned: '同一批需求，跟随仓也公布活动', steady: '平稳需求，所有仓都没有促销'
     }[experiment.key];
-    $('versionBrief').textContent = 'v0.1.0 看本仓公告；v0.2.0 还看其他仓未来 7 天的排期。共用 HiGHS。';
+    $('versionBrief').textContent = 'v0.1.0 本仓公告 → v0.2.0 加他仓日历 → v0.3.0 加促销起止时间差。';
     const gap = a.summary_metrics.stockout_boxes - b.summary_metrics.stockout_boxes;
     const delta = gap === 0 ? 'A、B 缺货一样多' : `B 比 A ${gap > 0 ? '少' : '多'}缺 ${Math.abs(gap)} 箱`;
     const sameModel = a.model && a.model === b.model;
@@ -93,12 +103,14 @@
     $('resultBrief').textContent = `35 天合计，${delta} · ${detail}`;
     let why = pair.some(st => st.strategy_id === weekday)
       ? '同星期均值只看前两周同一天的需求，不读促销公告。三种方法共用相同的库存和发货规则。'
-      : '两种模型用同一批样本训练。v0.2.0 多看其他仓的公告，图的连边和边权不变。';
+      : '两种模型用同一批样本训练。三个版本共用 HiGHS，图的连边和边权相同。';
     if (sameModel) {
-      const control = experiment.controls[a.model];
-      const original = a.calendar ? b : a, updated = a.calendar ? a : b;
-      why = `全期缺货：v0.1.0 ${original.summary_metrics.stockout_boxes} 箱 → 新增输入全填零 ${control} 箱 → v0.2.0 ${updated.summary_metrics.stockout_boxes} 箱。全零组用来分辨增加输入位置本身的影响。`;
-      if (experiment.key !== 'steady') why += `只看苏州、杭州的 12 个跟随仓活动日，v0.1.0 缺 ${original.focusShortage} 箱，v0.2.0 缺 ${updated.focusShortage} 箱。`;
+      const [earlier, later] = a.version < b.version ? [a, b] : [b, a];
+      const zero = later.mode === 'calendar' ? experiment.controls[a.model]
+        : earlier.mode === 'calendar' ? experiment.timingControls[a.model] : null;
+      const control = zero == null ? '' : `仅把新增输入填零 ${zero} 箱 → `;
+      why = `全期缺货：${earlier.version} ${earlier.summary_metrics.stockout_boxes} 箱 → ${control}${later.version} ${later.summary_metrics.stockout_boxes} 箱。`;
+      if (experiment.key !== 'steady') why += `只看苏州、杭州的 12 个跟随仓活动日，${earlier.version} 缺 ${earlier.focusShortage} 箱，${later.version} 缺 ${later.focusShortage} 箱。`;
       else why += '本场景没有活动，差异来自重新训练后的模型。';
     }
     $('resultMore').textContent = why;
@@ -124,6 +136,17 @@
     });
     box.append(element('strong', `到货日需求 ${nodes[0].actual_next_7d[meta.lead_time]} 箱`),
       element('span', `到货日：本仓${own}　｜　7 天内有公告的其他仓：${others || '无'}`));
+    if (pair.some(st => st.mode === 'timing')) {
+      const offsets = scene.experiment.offsets[day];
+      const describe = (n, action) => n == null ? `${action}日未知`
+        : n === 0 ? `当天${action}` : n > 0 ? `${n} 天前${action}` : `${-n} 天后${action}`;
+      const facts = scene.network.regions.flatMap(r => {
+        if (r.node_id === region || !offsets[r.node_id]) return [];
+        const [start, end] = offsets[r.node_id][meta.lead_time];
+        return [`${r.name.slice(0, 2)}活动：${describe(start, '开始')}，${describe(end, '结束')}`];
+      });
+      box.append(element('span', `v0.3.0 以 ${target.slice(5)} 为准　${facts.join('；') || '可见日历中没有其他仓活动'}`, 'timingFact'));
+    }
   }
 
   function load(bundle, fileName) {
@@ -163,15 +186,20 @@
       Math.max(peak, ...network.regions.map(r => d.nodes[r.node_id].demand)), 1);
     [...$('scenes').children].forEach(btn => btn.setAttribute('aria-pressed', btn.dataset.id === scene.scenario_id));
     $('span').textContent = `${dates[0]} 至 ${dates.at(-1)} · ${dates.length} 天`;
-    const choices = [...defaults, ...pairs.calendar, weekday, 'rop'].map(available).filter(Boolean);
-    for (const button of $('compare').children) {
-      button.onclick = () => {
-        stop();
-        pair = pairs[button.dataset.pair].map(available);
-        renderMetrics();
-        renderDay(day);
-      };
+    const choices = [...defaults, ...pairs.calendar, ...pairs.timing, weekday, 'rop'].map(available).filter(Boolean);
+    function choose(key) {
+      stop();
+      pair = comparison(key).map(available);
+      renderMetrics();
+      renderDay(day);
     }
+    for (const button of $('compare').querySelectorAll('button')) {
+      button.onclick = () => choose(button.dataset.pair);
+    }
+    $('revision').onchange = () => {
+      const model = pair[0].model;
+      if (model && pair[1].model === model) choose(model === defaults[0] ? 'lightgbm' : 'gnn');
+    };
     pair.forEach((_, i) => {
       const select = $('strategy' + i);
       select.replaceChildren(...choices.map(st => new Option(st.display_name, st.strategy_id)));
@@ -548,7 +576,7 @@
       if (usesGraph(st)) return;
       if (st.model === defaults[0] && pair.every(s => s.model === defaults[0])) {
         if (i === 0) $('signals').append(element('p', 'A/B · LightGBM 共用多仓历史和邻仓加权统计。'));
-        $('signals').append(element('p', `${i ? 'B' : 'A'} · ${st.calendar ? '另看其他仓未来 7 天的促销公告。' : '只看本仓目标日的促销公告。'}`));
+        $('signals').append(element('p', `${i ? 'B' : 'A'} · ${{base: '看本仓目标日的公告。', calendar: '另看其他仓七天公告。', timing: '再看距促销开始、结束各几天。'}[st.mode]}`));
         return;
       }
       const source = st.strategy_id === weekday ? '同星期均值：取本仓目标日前 7、14 天的实际需求均值，不用邻仓信息。'

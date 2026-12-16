@@ -56,6 +56,48 @@ def test_arrival_error_uses_prediction_available_at_dispatch_not_arrival():
     ]
 
 
+def test_timing_at_dispatch_uses_published_boundaries_and_not_demand():
+    hist = np.zeros((1, 5, 14, 12), np.float32)
+    known = np.zeros((1, 5, 7, 9), np.float32)
+    hist[0, 3, -2:, -1] = 1  # Nanjing July 15/16
+    known[0, 3, 0, -1] = 1  # July 17 is the last day
+    known[0, 0, 1:4, -1] = 1  # Shanghai starts tomorrow
+    base = add_calendar(known, "calendar")
+    packed = add_calendar(known, "timing", hist)
+    control = add_calendar(known, "timing_zeros", hist)
+    np.testing.assert_array_equal(packed[..., :44], base)
+    np.testing.assert_array_equal(control[..., :44], base)
+    assert not control[..., 44:].any()
+    assert packed.dtype == np.float32 and packed.shape == (1, 5, 7, 54)
+    offsets = packed[..., 44:].reshape(1, 5, 7, 5, 2) * 7
+    np.testing.assert_allclose(offsets[0, 1, 2, 3], [4, 2])  # Suzhou target July 19
+    np.testing.assert_allclose(offsets[0, 1, 0, 0], [-1, -3])
+    assert not offsets[0, 3, :, 3].any()  # target's own block excluded
+    hist[..., 0] = 999
+    np.testing.assert_array_equal(add_calendar(known, "timing", hist), packed)
+
+
+def test_offsets_keep_both_dates_from_one_event_and_mask_unknown_edges():
+    from logistics.calendar_experiment import promotion_offsets
+
+    hist = np.zeros((2, 5, 14, 12), np.float32)
+    known = np.zeros((2, 5, 7, 9), np.float32)
+    hist[0, 0, -3:-1, -1] = 1
+    known[0, 0, 2:5, -1] = 1
+    known[0, 1, 5:, -1] = 1  # Cannot see the end beyond the horizon.
+    hist[0, 2, :2, -1] = 1  # Cannot see the start before the history.
+    known[0, 3, -1, -1] = 1  # last visible day starts a new event
+    hist[0, 4, 0, -1] = 1  # first visible day ends an event
+    days = promotion_offsets(hist, known) * 7
+    np.testing.assert_allclose(days[0, 0, 0], [3, 2])  # tie -> earlier event
+    np.testing.assert_allclose(days[0, 0, 1], [-1, -3])
+    np.testing.assert_allclose(days[0, 1, 5], [0, -7])
+    np.testing.assert_allclose(days[0, 2, 0], [-7, 13])
+    np.testing.assert_allclose(days[0, 3, 0], [-6, -7])
+    np.testing.assert_allclose(days[0, 4, 0], [-7, 14])
+    np.testing.assert_allclose(days[1], -7)  # no promotions; no cross-window leakage
+
+
 def test_calendar_replay_matches_scenario_demand_and_scored_metrics():
     from logistics.replay import summarize
 
@@ -71,10 +113,11 @@ def test_calendar_replay_matches_scenario_demand_and_scored_metrics():
         if name == "planned":
             scene, focus = planned_scenario(scene)
             assert pack["focus"] == [list(item) for item in focus]
+            assert block["offsets"][21]["R4"][2] == [4, 2]
         assert block["flags"] == [day["announced_promo_by_node"] for day in scene["known_calendar_features"]]
         models = {"gnn_highs", "lightgbm_highs"}
-        modes = {"base", "calendar"} if name == "planned" else {"calendar"}
-        assert set(block["controls"]) == models
+        modes = {"base", "calendar", "timing"} if name == "planned" else {"calendar", "timing"}
+        assert set(block["controls"]) == set(block["timing_controls"]) == models
         assert {(r["model"], r["mode"]) for r in block["runs"]} == {(m, v) for m in models for v in modes}
         for run in block["runs"]:
             source = next(s for s in refs[key]["strategies"] if s["strategy_id"] == run["model"])

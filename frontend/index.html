@@ -41,7 +41,12 @@
       <div class="row heading"><h2 id="summary">全周期对比</h2><span id="span"></span>
         <div id="compare" class="row end" role="group" aria-label="切换算法版本对比" hidden>
           <button data-pair="base" title="v0.1.0：两种模型只看本仓促销公告">v0.1.0 对比</button><button data-pair="calendar" title="v0.2.0：两种模型也看其他仓的七天促销排期">v0.2.0 对比</button>
+          <button data-pair="timing" title="v0.3.0：增加目标日与其他仓促销起止日的时间差">v0.3.0 对比</button>
           <button data-pair="lightgbm">LightGBM 版本对比</button><button data-pair="gnn">GNN 版本对比</button>
+          <select id="revision" aria-label="同一模型对比哪两个版本">
+            <option value="calendar">v0.1.0 → v0.2.0</option>
+            <option value="timing" selected>v0.2.0 → v0.3.0</option>
+          </select>
         </div>
       </div>
       <div id="experiment" hidden>
