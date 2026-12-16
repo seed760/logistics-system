@@ -85,7 +85,7 @@
     $('sceneBrief').textContent = {
       linked: '只公布发起仓的活动', planned: '同一批需求，跟随仓也公布活动', steady: '平稳需求，所有仓都没有促销'
     }[experiment.key];
-    $('versionBrief').textContent = '原版看本仓公告；加日历版还能看其他仓未来 7 天的排期。共用 HiGHS。';
+    $('versionBrief').textContent = 'v0.1.0 看本仓公告；v0.2.0 还看其他仓未来 7 天的排期。共用 HiGHS。';
     const gap = a.summary_metrics.stockout_boxes - b.summary_metrics.stockout_boxes;
     const delta = gap === 0 ? 'A、B 缺货一样多' : `B 比 A ${gap > 0 ? '少' : '多'}缺 ${Math.abs(gap)} 箱`;
     const sameModel = a.model && a.model === b.model;
@@ -93,12 +93,12 @@
     $('resultBrief').textContent = `35 天合计，${delta} · ${detail}`;
     let why = pair.some(st => st.strategy_id === weekday)
       ? '同星期均值只看前两周同一天的需求，不读促销公告。三种方法共用相同的库存和发货规则。'
-      : '两种模型用同一批样本训练。加日历版多看其他仓的公告，图的连边和边权不变。';
+      : '两种模型用同一批样本训练。v0.2.0 多看其他仓的公告，图的连边和边权不变。';
     if (sameModel) {
       const control = experiment.controls[a.model];
       const original = a.calendar ? b : a, updated = a.calendar ? a : b;
-      why = `全期缺货：原版 ${original.summary_metrics.stockout_boxes} 箱 → 新增输入全填零 ${control} 箱 → 填入他仓日历 ${updated.summary_metrics.stockout_boxes} 箱。全零组用来分辨增加输入位置本身的影响。`;
-      if (experiment.key !== 'steady') why += `只看苏州、杭州的 12 个跟随仓活动日，原版缺 ${original.focusShortage} 箱，加日历版缺 ${updated.focusShortage} 箱。`;
+      why = `全期缺货：v0.1.0 ${original.summary_metrics.stockout_boxes} 箱 → 新增输入全填零 ${control} 箱 → v0.2.0 ${updated.summary_metrics.stockout_boxes} 箱。全零组用来分辨增加输入位置本身的影响。`;
+      if (experiment.key !== 'steady') why += `只看苏州、杭州的 12 个跟随仓活动日，v0.1.0 缺 ${original.focusShortage} 箱，v0.2.0 缺 ${updated.focusShortage} 箱。`;
       else why += '本场景没有活动，差异来自重新训练后的模型。';
     }
     $('resultMore').textContent = why;

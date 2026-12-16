@@ -25,7 +25,7 @@ function calendarScenes([linked, steady], pack) {
       if (!/^(gnn|lightgbm)_highs/.test(st.strategy_id)) continue;
       st.model = st.strategy_id.replace(/_calendar$/, '');
       const name = st.model === 'gnn_highs' ? 'GNN' : 'LightGBM';
-      st.display_name = `${name} · ${st.calendar ? '加日历' : '原版'}`;
+      st.display_name = `${name} · ${st.calendar ? 'v0.2.0' : 'v0.1.0'}`;
       st.focusShortage = pack.focus.reduce((sum, [t, id]) => sum + st.daily_records[t].nodes[id].unmet_demand, 0);
     }
     const events = key === 'steady' ? [] : [
