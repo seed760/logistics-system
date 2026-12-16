@@ -286,3 +286,31 @@ footer { font-size: 12px; color: var(--muted); display: flex; justify-content: s
   .timeline { position: static; }
   #details, #topology { scroll-margin-top: 6px; }
 }
+
+
+/* The experiment stays above the table when projecting the replay. */
+#compare { gap: 3px; background: #e7edf6; border-radius: 7px; padding: 3px; }
+#compare button { font-weight: 600; color: #435977; font-size: 13px; padding: 4px 12px; }
+#compare [aria-pressed=true] { background: white; color: var(--accent); box-shadow: 0 1px 3px #24385a26; }
+#experiment { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 18px; margin: 0 0 9px; font-size: 13px; }
+#experiment .row { flex-wrap: wrap; gap: 3px 12px; }
+#versionBrief, #resultMore, #decision span { color: var(--muted); }
+#why { margin-left: auto; }
+#why[open] { width: 100%; }
+#why summary { cursor: pointer; font-weight: 600; color: var(--accent); }
+#resultMore { padding: 6px 0; }
+#decision { display: flex; flex-wrap: wrap; gap: 5px 23px; align-items: center; padding: 10px 14px; margin-bottom: 8px; }
+#decision span { font-size: 13px; }
+.choiceA { color: var(--a); }
+.choiceB { color: var(--b); }
+@media (max-width: 1000px) {
+  #why { margin-left: 0; }
+  #compare { margin-left: 0; }
+}
+@media (max-width: 600px) {
+  #compare { width: 100%; display: grid; grid-template-columns: 1fr 1fr; }
+  #compare button { padding: 6px 4px; }
+  #experiment { font-size: 12px; }
+  #scenes button { width: auto; padding: 5px 6px; }
+  #decision { display: grid; gap: 4px; }
+}

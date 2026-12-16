@@ -54,3 +54,38 @@ def test_arrival_error_uses_prediction_available_at_dispatch_not_arrival():
     assert list(arrival_forecasts(records, scenario, [(2, "R2")])) == [
         {"decision": "07-04", "target": "07-06", "node": "R2", "prediction": 19, "actual": 37}
     ]
+
+
+def test_calendar_replay_matches_scenario_demand_and_scored_metrics():
+    from logistics.replay import summarize
+
+    root = Path(__file__).resolve().parents[1]
+    raw = (root / "frontend/data/calendar_replay.js").read_text(encoding="utf-8").strip()
+    pack = json.loads(raw.removeprefix("window.__CALENDAR_REPLAY__ = ").removesuffix(";"))
+    original = json.loads((root / "frontend/data/replay_bundle.json").read_text(encoding="utf-8"))
+    refs = {scene["scenario_id"]: scene for scene in original["scenarios"]}
+    assert set(pack["scenes"]) == {"linked", "planned", "steady"}
+    for name, block in pack["scenes"].items():
+        key = "steady_demand" if name == "steady" else "staggered_promo"
+        scene = json.loads((root / f"configs/scenarios/{key}.json").read_text(encoding="utf-8"))
+        if name == "planned":
+            scene, focus = planned_scenario(scene)
+            assert pack["focus"] == [list(item) for item in focus]
+        assert block["flags"] == [day["announced_promo_by_node"] for day in scene["known_calendar_features"]]
+        models = {"gnn_highs", "lightgbm_highs"}
+        modes = {"base", "calendar"} if name == "planned" else {"calendar"}
+        assert set(block["controls"]) == models
+        assert {(r["model"], r["mode"]) for r in block["runs"]} == {(m, v) for m in models for v in modes}
+        for run in block["runs"]:
+            source = next(s for s in refs[key]["strategies"] if s["strategy_id"] == run["model"])
+            records = []
+            for day, ref in zip(run["days"], source["daily_records"], strict=True):
+                nodes = {}
+                assert day["solver"]["status"] == "optimal"
+                for node, base in ref["nodes"].items():
+                    values = dict(zip(pack["fields"], day["nodes"][node], strict=True))
+                    nodes[node] = {**base, **values}
+                    assert nodes[node]["demand"] == nodes[node]["demand_met_from_stock"] + nodes[node]["unmet_demand"]
+                assert sum(n["actual_shipment"] for n in nodes.values()) == day["center"]["total_shipped"]
+                records.append({**day, "nodes": nodes})
+            assert summarize(records, scene) == run["metrics"]

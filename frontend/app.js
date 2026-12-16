@@ -5,7 +5,7 @@
   const presets = ['staggered_promo', 'steady_demand'];
   const defaults = ['lightgbm_highs', 'gnn_highs'];
   const weekday = 'weekday_ma_highs';
-  const usesGraph = st => st.strategy_id === 'gnn_highs';
+  const usesGraph = st => (st.model || st.strategy_id) === 'gnn_highs';
   const colors = ['#2463d4', '#7a4fc6'];
   const charts = new Map();
   let scene, pair, region, timer = null, day = 0, peakDemand;
@@ -68,6 +68,64 @@
     }
   }
 
+  const pairs = {
+    base: defaults, calendar: defaults.map(id => id + '_calendar'),
+    lightgbm: [defaults[0], defaults[0] + '_calendar'], gnn: [defaults[1], defaults[1] + '_calendar']
+  };
+
+  function renderExperiment() {
+    const experiment = scene.experiment;
+    $('compare').hidden = $('experiment').hidden = $('decision').hidden = !experiment;
+    if (!experiment) return;
+    const [a, b] = pair;
+    const ids = pair.map(st => st.strategy_id);
+    for (const button of $('compare').children) {
+      button.setAttribute('aria-pressed', pairs[button.dataset.pair].every((id, i) => ids[i] === id));
+    }
+    $('sceneBrief').textContent = {
+      linked: '只公布发起仓的活动', planned: '同一批需求，跟随仓也公布活动', steady: '平稳需求，所有仓都没有促销'
+    }[experiment.key];
+    $('versionBrief').textContent = '原版看本仓公告；加日历版还能看其他仓未来 7 天的排期。共用 HiGHS。';
+    const gap = a.summary_metrics.stockout_boxes - b.summary_metrics.stockout_boxes;
+    const delta = gap === 0 ? 'A、B 缺货一样多' : `B 比 A ${gap > 0 ? '少' : '多'}缺 ${Math.abs(gap)} 箱`;
+    const sameModel = a.model && a.model === b.model;
+    const detail = sameModel ? '看版本变化' : '看对比条件';
+    $('resultBrief').textContent = `35 天合计，${delta} · ${detail}`;
+    let why = pair.some(st => st.strategy_id === weekday)
+      ? '同星期均值只看前两周同一天的需求，不读促销公告。三种方法共用相同的库存和发货规则。'
+      : '两种模型用同一批样本训练。加日历版多看其他仓的公告，图的连边和边权不变。';
+    if (sameModel) {
+      const control = experiment.controls[a.model];
+      const original = a.calendar ? b : a, updated = a.calendar ? a : b;
+      why = `全期缺货：原版 ${original.summary_metrics.stockout_boxes} 箱 → 新增输入全填零 ${control} 箱 → 填入他仓日历 ${updated.summary_metrics.stockout_boxes} 箱。全零组用来分辨增加输入位置本身的影响。`;
+      if (experiment.key !== 'steady') why += `只看苏州、杭州的 12 个跟随仓活动日，原版缺 ${original.focusShortage} 箱，加日历版缺 ${updated.focusShortage} 箱。`;
+      else why += '本场景没有活动，差异来自重新训练后的模型。';
+    }
+    $('resultMore').textContent = why;
+  }
+
+  function renderDecision(meta, nodes) {
+    if (!scene.experiment) return;
+    const t = day + meta.lead_time, target = scene.dates[t];
+    const box = $('decision');
+    if (!target) {
+      box.textContent = '这批货会在回放结束后到达，没有对应的实际需求可核对。';
+      return;
+    }
+    const flags = scene.experiment.flags.slice(day, day + 7);
+    const others = scene.network.regions.filter(r => r.node_id !== region && flags.some(f => f[r.node_id]))
+      .map(r => r.name.slice(0, 2)).join('、');
+    const own = flags[meta.lead_time][region] ? '有公告' : '无公告';
+    const title = `${scene.dates[day].slice(5)} 发货 → ${target.slice(5)} 到货`;
+    box.replaceChildren(element('strong', title));
+    nodes.forEach((n, i) => {
+      const text = `${i ? 'B' : 'A'} 预测 ${number(n.forecast_7d[meta.lead_time], 2)} · 发 ${n.actual_shipment} 箱`;
+      box.append(element('b', text, i ? 'choiceB' : 'choiceA'));
+    });
+    box.append(element('strong', `到货日需求 ${nodes[0].actual_next_7d[meta.lead_time]} 箱`),
+      element('span', `到货日：本仓${own}　｜　7 天内有公告的其他仓：${others || '无'}`));
+  }
+
   function load(bundle, fileName) {
     if (!window.echarts) throw new Error('未找到本地 ECharts 脚本。');
     validate(bundle);
@@ -78,9 +136,11 @@
     $('reset').hidden = !fileName;
     $('note').textContent = bundle.data_source_note;
     $('version').textContent = `回放包 v${bundle.schema_version} · ECharts ${echarts.version}`;
-    const scenes = presets.map(id => bundle.scenarios.find(s => s.scenario_id === id));
+    const original = presets.map(id => bundle.scenarios.find(s => s.scenario_id === id));
+    const scenes = !fileName && window.__CALENDAR_REPLAY__ ? calendarScenes(original, window.__CALENDAR_REPLAY__) : original;
     $('scenes').replaceChildren(...scenes.map(s => {
       const button = element('button', s.title);
+      button.dataset.id = s.scenario_id;
       button.title = s.highlight_events.length ? s.highlight_events.map(event => `${event.date} · ${event.title}`).join('\n') : s.description;
       button.onclick = () => selectScene(s);
       return button;
@@ -91,6 +151,8 @@
 
   function selectScene(next) {
     stop();
+    const keep = pair.length && next.experiment && scene?.experiment &&
+      ![scene.experiment.key, next.experiment.key].includes('steady');
     scene = next;
     const { network, dates, strategies: entries, highlight_events: events } = scene;
     const available = id => entries.find(st => st.strategy_id === id && st.available);
@@ -99,9 +161,17 @@
     // Keep line weights comparable across the whole replay, including strategy swaps.
     peakDemand = pair[0].daily_records.reduce((peak, d) =>
       Math.max(peak, ...network.regions.map(r => d.nodes[r.node_id].demand)), 1);
-    [...$('scenes').children].forEach((btn, i) => btn.setAttribute('aria-pressed', presets[i] === scene.scenario_id));
+    [...$('scenes').children].forEach(btn => btn.setAttribute('aria-pressed', btn.dataset.id === scene.scenario_id));
     $('span').textContent = `${dates[0]} 至 ${dates.at(-1)} · ${dates.length} 天`;
-    const choices = [...defaults, weekday, 'rop'].map(available).filter(Boolean);
+    const choices = [...defaults, ...pairs.calendar, weekday, 'rop'].map(available).filter(Boolean);
+    for (const button of $('compare').children) {
+      button.onclick = () => {
+        stop();
+        pair = pairs[button.dataset.pair].map(available);
+        renderMetrics();
+        renderDay(day);
+      };
+    }
     pair.forEach((_, i) => {
       const select = $('strategy' + i);
       select.replaceChildren(...choices.map(st => new Option(st.display_name, st.strategy_id)));
@@ -114,7 +184,7 @@
       };
     });
     $('region').replaceChildren(...network.regions.map(r => new Option(`${r.node_id} ${r.name}`, r.node_id)));
-    region = events[0]?.focus_node || network.regions[0].node_id;
+    if (!keep) region = events[0]?.focus_node || network.regions[0].node_id;
     $('slider').max = dates.length - 1;
     const count = Math.min(dates.length, 5);
     $('ticks').replaceChildren(...Array.from({ length: count }, (_, i) => {
@@ -128,10 +198,11 @@
     }));
     if (!events.length) $('events').textContent = scene.description;
     renderMetrics();
-    renderDay(0);
+    renderDay(keep ? day : 0);
   }
 
   function renderMetrics() {
+    renderExperiment();
     $('edges').disabled = !pair.some(usesGraph);
     const rows = document.querySelectorAll('tbody tr');
     rows.forEach(row => { while (row.cells.length > 1) row.deleteCell(1); });
@@ -457,6 +528,7 @@
     const records = pair.map(s => s.daily_records[day]);
     const nodes = records.map(d => d.nodes[region]);
     const [node] = nodes;
+    renderDecision(meta, nodes);
     $('region').value = region;
     $('lead').textContent = `${scene.dates[day]} · 需求 ${node.demand} 箱 · 提前期 ${meta.lead_time} 天 · 运能 ${meta.lane_daily_capacity} 箱/日`;
     const graph = pair.findIndex(usesGraph);
@@ -469,13 +541,18 @@
       return entry;
     }));
     if (graph >= 0) {
-      $('signals').prepend(element('p', `${graph ? 'B' : 'A'} · GNN 邻仓先行信号`));
+      $('signals').prepend(element('p', `${pair.every(usesGraph) ? 'A/B' : graph ? 'B' : 'A'} · GNN 邻仓历史信号`));
       if (!signals.length) $('signals').append(element('p', '该仓没有关联邻仓。'));
     }
     pair.forEach((st, i) => {
       if (usesGraph(st)) return;
+      if (st.model === defaults[0] && pair.every(s => s.model === defaults[0])) {
+        if (i === 0) $('signals').append(element('p', 'A/B · LightGBM 共用多仓历史和邻仓加权统计。'));
+        $('signals').append(element('p', `${i ? 'B' : 'A'} · ${st.calendar ? '另看其他仓未来 7 天的促销公告。' : '只看本仓目标日的促销公告。'}`));
+        return;
+      }
       const source = st.strategy_id === weekday ? '同星期均值：取本仓目标日前 7、14 天的实际需求均值，不用邻仓信息。'
-        : st.strategy_id === 'lightgbm_highs' ? 'LightGBM：用多仓历史和邻仓加权统计做判断，不传递神经网络消息。' : st.display_name;
+        : (st.model || st.strategy_id) === 'lightgbm_highs' ? 'LightGBM：用多仓历史和邻仓加权统计做判断，不传递神经网络消息。' : st.display_name;
       $('signals').append(element('p', `${i ? 'B' : 'A'} · ${source}`));
     });
 

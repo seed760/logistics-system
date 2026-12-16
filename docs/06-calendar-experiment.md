@@ -64,9 +64,10 @@
 ```powershell
 . .\scripts\use_local_env.ps1
 .\.venv\Scripts\python.exe -B -u scripts\run_calendar_experiment.py
+.\.venv\Scripts\python.exe -B scripts\export_calendar_replay.py
 ```
 
-[独立入口](../scripts/run_calendar_experiment.py) 将汇总、逐点核对和逐日记录写到 `.tmp/promo-calendar-run/` 下的 `summary.json`、`detail.json` 和各组合文件。共 21 组，每组 35 天，HiGHS 求解 735 次均为最优，0 次回退，统一由 Stockpyl 回放库存。脚本还与已保存的两份正式回放核对原版逐日预测和主要指标。正式回放、动画和公开销量评测不随本实验改变。
+[独立入口](../scripts/run_calendar_experiment.py) 将汇总、逐点核对和逐日记录写到 `.tmp/promo-calendar-run/` 下的 `summary.json`、`detail.json` 和各组合文件。共 21 组，每组 35 天，HiGHS 求解 735 次均为最优，0 次回退，统一由 Stockpyl 回放库存。脚本还与已保存的两份正式回放核对原版逐日预测和主要指标。[导出脚本](../scripts/export_calendar_replay.py) 将增量记录写入 `frontend/data/calendar_replay.js`。双击[回放页](../frontend/index.html)即可切换三个场景、比较原版和加日历版。两份原回放仍由 `replay_bundle.js` 提供；导入外部 JSON 时只展示该文件的数据，点「恢复内置」返回实验。
 
 - [场景构造](../src/logistics/calendar_experiment.py) 根据[预设活动](../src/logistics/scenarios.py)在原错峰场景的副本里标记苏州 7 月 6—8、19—21 日，杭州 7 月 7—9、16—18 日。公告当作预先已知，日期过去后也进入历史。没有根据销量倒推活动。场景 2 是同一需求路径的另一种公告设定，不能当成新增的独立测试样本。
 - 两个模型共用原训练和验证仿真（种子 100—131、500—507；29,120 和 7,280 个目标）。每个版本分别训练，再跨场景复用。历史需求只看到昨天。新版本在训练、验证与预测时都按仓号和日期追加 5 × 7 格，从今天到第 6 天，屏蔽本仓 7 格，另 28 格可用。本仓目标日的原有日历保持可见。

@@ -8,6 +8,8 @@
   <link rel="stylesheet" href="./styles.css">
   <script defer src="../vendor/echarts/echarts.min.js"></script>
   <script defer src="./data/replay_bundle.js"></script>
+  <script defer src="./data/calendar_replay.js"></script>
+  <script defer src="./calendar.js"></script>
   <script defer src="./app.js"></script>
 </head>
 <body>
@@ -36,7 +38,16 @@
   <div class="wrap" role="alert" id="error" hidden></div>
   <main class="wrap" id="dashboard" hidden>
     <section aria-labelledby="summary">
-      <div class="row heading"><h2 id="summary">全周期对比</h2><span id="span"></span></div>
+      <div class="row heading"><h2 id="summary">全周期对比</h2><span id="span"></span>
+        <div id="compare" class="row end" role="group" aria-label="切换算法版本对比" hidden>
+          <button data-pair="base">原版对比</button><button data-pair="calendar">加日历后对比</button>
+          <button data-pair="lightgbm">LightGBM 前后</button><button data-pair="gnn">GNN 前后</button>
+        </div>
+      </div>
+      <div id="experiment" hidden>
+        <div class="row"><strong id="sceneBrief"></strong><span id="versionBrief"></span></div>
+        <details id="why"><summary id="resultBrief"></summary><div id="resultMore"></div></details>
+      </div>
       <div class="frame scroll">
         <table aria-label="两种策略全周期指标与差值">
           <caption><span>指标</span><span>A</span><span>B</span><span>B − A</span></caption>
@@ -112,6 +123,7 @@
       <div class="row heading"><h2 id="chain">单仓决策链路</h2><select id="region" aria-label="区域仓"></select><span id="lead"></span>
         <button class="row end" id="back"><svg><use href="#up"/></svg>仓网</button>
       </div>
+      <div id="decision" class="frame" hidden></div>
       <div class="frame detail-grid">
         <article><h3>预测依据</h3><div id="signals"></div></article>
         <article><h3>7 日需求预测与实际 <small>箱</small></h3><div class="curve" id="forecast"></div></article>
