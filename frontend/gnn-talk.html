@@ -4,10 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; base-uri 'none'">
-  <title>苏州仓，周六要多少箱？ · GNN 对话版</title>
+  <title>苏州仓，周六要多少箱？ · GNN 图解版</title>
   <link rel="stylesheet" href="./lightgbm-talk.css">
   <link rel="stylesheet" href="./gnn-talk.css">
   <script defer src="./data/model_lesson.js"></script>
+  <script defer src="./lesson-drawing.js"></script>
   <script defer src="./talk-player.js"></script>
   <script defer src="./gnn-talk.js"></script>
 </head>
@@ -25,16 +26,18 @@
   </svg>
   <header>
     <a href="./models.html"><svg><use href="#back"/></svg>预测动画</a>
-    <strong>GNN <span>对话版</span></strong>
+    <strong>GNN <span>图解版</span></strong>
     <small>多仓补货 · 仿真案例</small>
     <button id="full" title="全屏" aria-label="全屏"><svg><use href="#expand"/></svg></button>
   </header>
-  <main aria-live="polite" aria-atomic="true">
-    <div id="scene"></div>
-    <h1 id="question"></h1>
-    <div id="stage"></div>
-    <p id="reply"></p>
-    <noscript>播放需要启用 JavaScript。</noscript>
+  <main>
+    <div id="stage" aria-label="原理动画"></div>
+    <article aria-live="polite" aria-atomic="true">
+      <div id="scene"></div>
+      <h1 id="question"></h1>
+      <div id="reply"></div>
+      <noscript>播放需要启用 JavaScript。</noscript>
+    </article>
   </main>
   <footer>
     <nav id="pages" aria-label="选择页码"></nav>

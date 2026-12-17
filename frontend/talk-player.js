@@ -1,10 +1,10 @@
 // Each page supplies a scene label, question, drawing, reply and optional animation callback.
-window.startTalk = function startTalk(pages) {
+window.startTalk = function startTalk(pages, options) {
   'use strict';
   const byId = id => document.getElementById(id);
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
   const stage = byId('stage'), play = byId('play'), speed = byId('speed');
-  const last = pages.length - 1, duration = 10000;
+  const last = pages.length - 1, duration = options?.duration ?? 10000;
   let page = 0, elapsed = 0, playing = false, frame, previousTime;
   const dots = pages.map(([,question],i) => {
     const button = document.createElement('button');
@@ -61,7 +61,7 @@ window.startTalk = function startTalk(pages) {
           {transform:`translate(${x/2}px,${y/2+lift}px)`},{transform:'none'}],
           {duration:760,easing:'ease-in-out'});
       }
-      byId('reply').animate([{opacity:0},{opacity:1}],{delay:playing ? 2350 : 500,duration:400,fill:'backwards'});
+      if (!options?.staticText) byId('reply').animate([{opacity:0},{opacity:1}],{delay:playing ? 2350 : 500,duration:400,fill:'backwards'});
     }
     paint();
     sync();
