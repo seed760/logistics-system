@@ -116,7 +116,10 @@ def test_calendar_replay_matches_scenario_demand_and_scored_metrics():
             assert block["offsets"][21]["R4"][2] == [4, 2]
         assert block["flags"] == [day["announced_promo_by_node"] for day in scene["known_calendar_features"]]
         models = {"gnn_highs", "lightgbm_highs"}
-        modes = {"base", "calendar", "timing"} if name == "planned" else {"calendar", "timing"}
+        modes = {"calendar", "timing", "asymmetric"}
+        if name == "planned":
+            modes.add("base")
+        assert len(block["runs"]) == len(models) * len(modes)
         assert set(block["controls"]) == set(block["timing_controls"]) == models
         assert {(r["model"], r["mode"]) for r in block["runs"]} == {(m, v) for m in models for v in modes}
         for run in block["runs"]:
@@ -132,3 +135,52 @@ def test_calendar_replay_matches_scenario_demand_and_scored_metrics():
                 assert sum(n["actual_shipment"] for n in nodes.values()) == day["center"]["total_shipped"]
                 records.append({**day, "nodes": nodes})
             assert summarize(records, scene) == run["metrics"]
+
+
+def test_asymmetric_uses_calendar_inputs_and_double_underprediction_penalty():
+    import torch
+    from logistics.calendar_experiment import EXPERIMENTS
+    from logistics.models.gnn_forecaster import GNNForecaster
+
+    assert EXPERIMENTS["calendar"] == ("calendar", 1)
+    assert EXPERIMENTS["asymmetric"] == ("calendar", 2)
+    graph = np.zeros((1, 1), np.float32)
+    prediction = torch.tensor([9., 11., 10., 0.], requires_grad=True)
+    target = torch.tensor([10., 10., 10., 999.])
+    mask = torch.tensor([True, True, True, False])
+    basic = GNNForecaster(graph, 0)
+    weighted = GNNForecaster(graph, 0, under_weight=2)
+    torch.testing.assert_close(basic._loss(prediction, target, mask), torch.tensor(2 / 3))
+    loss = weighted._loss(prediction, target, mask)
+    assert loss.item() == 1
+    loss.backward()
+    torch.testing.assert_close(prediction.grad, torch.tensor([-2 / 3, 1 / 3, 0., 0.]))
+
+
+def test_asymmetric_validation_matches_each_models_training_objective():
+    from logistics.features import Windows
+    from logistics.models.gnn_forecaster import GNNForecaster
+    from logistics.models.lgbm_forecaster import LightGBMForecaster
+
+    graph = np.zeros((5, 5), np.float32)
+    history = np.zeros((4, 5, 14, 12), np.float32)
+    known = add_calendar(np.zeros((4, 5, 7, 9), np.float32), "calendar")
+    target = np.arange(140, dtype=np.float32).reshape(4, 5, 7)
+    mask = target < 125
+    windows = Windows(history, known, target, mask)
+    evaluation = {}
+    tree = LightGBMForecaster(graph, 1, under_weight=2).fit(windows, windows, evaluation=evaluation)
+    assert tree.model.num_feature() == 938
+    assert tree.model.params["objective"] == "quantile" and tree.model.params["alpha"] == 2 / 3
+    gnn = GNNForecaster(graph, 1, under_weight=2).fit(windows, windows, epochs=3)
+    assert gnn.model.head[0].in_features == 77
+    for model in (tree, gnn):
+        error = (model.predict(history, known) - target)[mask]
+        weighted = np.where(error < 0, -2 * error, error).mean()
+        if model is tree:
+            score = evaluation["validation"]["quantile"][tree.best_iteration - 1]
+            np.testing.assert_allclose(score * 3, weighted, rtol=1e-6)
+        else:
+            best = gnn.best_epoch - 1
+            np.testing.assert_allclose(gnn.validation_loss[best], weighted, rtol=1e-6)
+            np.testing.assert_allclose(gnn.validation_mae[best], np.abs(error).mean(), rtol=1e-6)

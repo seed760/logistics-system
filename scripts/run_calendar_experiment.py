@@ -5,7 +5,7 @@ import json
 import numpy as np
 
 from run_backtest import ROOT, fit_models
-from logistics.calendar_experiment import ReadCalendar, add_calendar, arrival_forecasts, planned_scenario
+from logistics.calendar_experiment import EXPERIMENTS, ReadCalendar, add_calendar, arrival_forecasts, planned_scenario
 from logistics.data_prep import LOOKBACK, REGION_IDS, graph_matrix, load_public_sales
 from logistics.features import build_windows, combine_windows
 from logistics.forecast_policy import ForecastPolicy
@@ -38,7 +38,7 @@ def check_reference(records, stats, reference):
 
 
 def evaluate(mode, scene, scenario, model_id, model, focus, baseline):
-    forecaster = model if mode == "base" else ReadCalendar(model, mode)
+    forecaster = model if mode == "base" else ReadCalendar(model, EXPERIMENTS[mode][0])
     policy = ForecastPolicy(model_id, forecaster, REGION_IDS, scenario["regions"],
                             scenario["known_calendar_features"], scenario["center"]["scheduled_inbound"])
     records = run_simulation(scenario, policy, before_decide=policy.set_center_stock)
@@ -54,6 +54,9 @@ def evaluate(mode, scene, scenario, model_id, model, focus, baseline):
     run = {"mode": mode, "scene": scene, "model": model_id}
     points = [{**run, **p} for p in arrival_forecasts(records, scenario, focus)]
     suzhou = next(p for p in points if p["node"] == "R2" and p["target"] == "2024-07-06")
+    targets = [(t, region["node_id"]) for region in scenario["regions"]
+               for t in range(region["lead_time"], len(records))]
+    errors = np.array([p["prediction"] - p["actual"] for p in arrival_forecasts(records, scenario, targets)])
     row = {
         **run, "fill": 100 * stats["instant_fill_rate"], "shortage": stats["stockout_boxes"],
         "end": stats["ending_backorders"], "cost": stats["total_cost"], "lead_mae": stats["lead_time_mae"],
@@ -61,6 +64,11 @@ def evaluate(mode, scene, scenario, model_id, model, focus, baseline):
         "suzhou": suzhou["prediction"], "best": getattr(model, "best_iteration", getattr(model, "best_epoch", None)),
         "optimal": optimal, "fallback": stats["fallback_days"], "transport": stats["transport_cost"],
         "holding": stats["holding_cost"], "backorder": stats["backorder_cost"],
+        "avg_regional_stock": sum(n["on_hand_end"] for r in records for n in r["nodes"].values()) / len(records),
+        "arrival_count": len(errors), "arrival_under": int((errors < 0).sum()),
+        "arrival_over": int((errors > 0).sum()), "arrival_bias": float(errors.mean()),
+        "arrival_mae": float(np.abs(errors).mean()),
+        "focus_unmet": sum(records[t]["nodes"][node]["unmet_demand"] for t, node in focus),
     }
     save(f"{mode}-{scene}-{model_id}.json", records)
     print(mode, scene, model_id, f"fill={row['fill']:.2f}%", f"unmet={row['shortage']}",
@@ -88,9 +96,10 @@ def main():
     train, valid = windows(range(100, 132)), windows(range(500, 508))
     assert (train.mask.sum(), valid.mask.sum()) == (29120, 7280)
     summary, details = [], []
-    for mode in ("base", "calendar", "zeros", "timing", "timing_zeros"):
-        models = fit_models(graph, replace(train, known=add_calendar(train.known, mode, train.history)),
-                            replace(valid, known=add_calendar(valid.known, mode, valid.history)), ablation=False)
+    for mode, (inputs, weight) in EXPERIMENTS.items():
+        models = fit_models(graph, replace(train, known=add_calendar(train.known, inputs, train.history)),
+                            replace(valid, known=add_calendar(valid.known, inputs, valid.history)),
+                            ablation=False, under_weight=weight)
         if mode == "base":
             models[RULE] = WeekdayMAForecaster()
         for scene, scenario in scenarios.items():

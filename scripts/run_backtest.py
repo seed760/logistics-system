@@ -21,13 +21,13 @@ def print_json(label, data):
     print(label, json.dumps(data, ensure_ascii=False, allow_nan=False), flush=True)
 
 
-def fit_models(graph, train, validation, *, ablation):
+def fit_models(graph, train, validation, *, ablation, under_weight=1):
     models = {
-        "lightgbm_highs": LightGBMForecaster(graph, SEED),
-        "gnn_highs": GNNForecaster(graph, SEED),
+        "lightgbm_highs": LightGBMForecaster(graph, SEED, under_weight=under_weight),
+        "gnn_highs": GNNForecaster(graph, SEED, under_weight=under_weight),
     }
     if ablation:
-        models["gnn_no_neighbors"] = GNNForecaster(graph, SEED, use_neighbors=False)
+        models["gnn_no_neighbors"] = GNNForecaster(graph, SEED, use_neighbors=False, under_weight=under_weight)
     for name, model in models.items():
         print(f"Training {name}", flush=True)
         model.fit(train, validation)

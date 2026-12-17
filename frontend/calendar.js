@@ -23,11 +23,13 @@ function calendarScenes([linked, steady], pack) {
     }
     for (const st of entries) {
       if (!/^(gnn|lightgbm)_highs/.test(st.strategy_id)) continue;
-      st.model = st.strategy_id.replace(/_(calendar|timing)$/, '');
+      st.model = st.strategy_id.replace(/_(calendar|timing|asymmetric)$/, '');
       st.mode ||= 'base';
-      st.version = { base: 'v0.1.0', calendar: 'v0.2.0', timing: 'v0.3.0' }[st.mode];
+      st.version = { base: 'v0.1.0', calendar: 'v0.2.0', timing: 'v0.3.0', asymmetric: 'v0.4.0' }[st.mode];
       const name = st.model === 'gnn_highs' ? 'GNN' : 'LightGBM';
       st.display_name = `${name} · ${st.version}`;
+      st.avgRegionalStock = st.daily_records.reduce((sum, day) =>
+        sum + Object.values(day.nodes).reduce((total, node) => total + node.on_hand_end, 0), 0) / st.daily_records.length;
       st.focusShortage = pack.focus.reduce((sum, [t, id]) => sum + st.daily_records[t].nodes[id].unmet_demand, 0);
     }
     const events = key === 'steady' ? [] : [

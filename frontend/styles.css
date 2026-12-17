@@ -300,7 +300,7 @@ footer { font-size: 12px; color: var(--muted); display: flex; justify-content: s
 #why { margin-left: auto; }
 #why[open] { width: 100%; }
 #why summary { cursor: pointer; font-weight: 600; color: var(--accent); }
-#resultMore { padding: 6px 0; }
+#resultMore { padding: 6px 0; white-space: pre-line; line-height: 1.6; }
 #decision { display: flex; flex-wrap: wrap; gap: 5px 23px; align-items: center; padding: 10px 14px; margin-bottom: 8px; }
 #decision span { font-size: 13px; }
 .choiceA { color: var(--a); }
@@ -312,7 +312,6 @@ footer { font-size: 12px; color: var(--muted); display: flex; justify-content: s
 @media (max-width: 600px) {
   #compare { width: 100%; display: grid; grid-template-columns: 1fr 1fr; }
   #compare button { padding: 6px 4px; }
-  #compare button[data-pair=timing] { grid-column: 1 / -1; }
   #revision { grid-column: 1 / -1; text-align: center; }
   #experiment { font-size: 12px; }
   #scenes button { width: auto; padding: 5px 6px; }

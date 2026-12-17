@@ -4,7 +4,7 @@ import json
 import numpy as np
 
 from run_calendar_experiment import OUTPUT, ROOT, check_reference, read
-from logistics.calendar_experiment import planned_scenario, promotion_offsets
+from logistics.calendar_experiment import EXPERIMENTS, planned_scenario, promotion_offsets
 from logistics.data_prep import HORIZON, LOOKBACK, REGION_IDS
 from logistics.replay import summarize
 
@@ -40,7 +40,7 @@ def export():
         payload["scenes"][name] = block
         for model in MODELS:
             source = next(s for s in ref["strategies"] if s["strategy_id"] == model)
-            for mode in ("base", "calendar", "zeros", "timing", "timing_zeros"):
+            for mode in EXPERIMENTS:
                 records = read(OUTPUT / f"{mode}-{name}-{model}.json")
                 stats = summarize(records, scenario)
                 days = []

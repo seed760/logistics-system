@@ -7,6 +7,14 @@ from .data_prep import REGION_IDS
 from .scenarios import PRESET_EVENTS
 
 
+# Run id -> (input transformation for both fit and inference, penalty for underestimating).
+EXPERIMENTS = {
+    "base": ("base", 1), "calendar": ("calendar", 1), "zeros": ("zeros", 1),
+    "timing": ("timing", 1), "timing_zeros": ("timing_zeros", 1),
+    "asymmetric": ("calendar", 2),
+}
+
+
 def planned_scenario(original):
     """Disclose the predetermined follower dates without inspecting the demand path."""
     planned = deepcopy(original)

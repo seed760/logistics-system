@@ -12,7 +12,10 @@ def _statistics(values, observed):
 
 
 class LightGBMForecaster:
-    def __init__(self, graph: np.ndarray, seed: int):
+    def __init__(self, graph: np.ndarray, seed: int, *, under_weight=1):
+        if not np.isfinite(under_weight) or under_weight <= 0:
+            raise ValueError("Underprediction weight must be positive and finite")
+        self.under_weight = under_weight
         self.graph = graph
         self.seed = seed
 
@@ -61,8 +64,13 @@ class LightGBMForecaster:
             valid_sets = [train_set, valid_set]
             valid_names = ["training", "validation"]
             callbacks.append(lgb.record_evaluation(evaluation))
+        objective = {"objective": "regression_l1", "metric": "mae"}
+        if self.under_weight != 1:
+            # Pinball loss scales the weighted absolute error by 1 / (1 + weight).
+            objective = {"objective": "quantile", "metric": "quantile",
+                         "alpha": self.under_weight / (1 + self.under_weight)}
         self.model = lgb.train(
-            {"objective": "regression_l1", "metric": "mae", "learning_rate": 0.05,
+            {**objective, "learning_rate": 0.05,
              "num_leaves": 15, "min_data_in_leaf": 20, "num_threads": 2,
              "seed": self.seed, "deterministic": True, "force_col_wise": True, "verbosity": -1},
             train_set,

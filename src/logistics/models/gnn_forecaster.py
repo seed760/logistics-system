@@ -32,11 +32,20 @@ class DemandGraph(nn.Module):
 
 
 class GNNForecaster:
-    def __init__(self, graph: np.ndarray, seed: int, *, use_neighbors=True, hidden_size=32):
+    def __init__(self, graph: np.ndarray, seed: int, *, use_neighbors=True, hidden_size=32, under_weight=1):
+        if not np.isfinite(under_weight) or under_weight <= 0:
+            raise ValueError("Underprediction weight must be positive and finite")
+        self.under_weight = under_weight
         self.graph = graph
         self.seed = seed
         self.use_neighbors = use_neighbors
         self.hidden_size = hidden_size
+
+    def _loss(self, prediction, target, mask):
+        error = prediction[mask] - target[mask]
+        if self.under_weight == 1:
+            return error.abs().mean()
+        return (self.under_weight * torch.relu(-error) + torch.relu(error)).mean()
 
     def _inputs(self, history, known):
         history = history.astype(np.float32, copy=True)
@@ -64,6 +73,7 @@ class GNNForecaster:
         best_weights = None
         self.best_epoch = 0
         self.validation_mae = []
+        self.validation_loss = []
         self.first_update = None
         for epoch in range(1, epochs + 1):
             self.model.train()
@@ -73,24 +83,25 @@ class GNNForecaster:
                     continue
                 optimizer.zero_grad()
                 prediction = self.model(train_h[indices], train_k[indices])
-                loss = (prediction[mask] - train_y[indices][mask]).abs().mean()
+                loss = self._loss(prediction, train_y[indices], mask)
                 loss.backward()
                 optimizer.step()
                 if self.first_update is None:
                     # Compare the same mini-batch on both sides of the first Adam step.
                     with torch.no_grad():
                         updated = self.model(train_h[indices], train_k[indices])
-                        target = train_y[indices][mask]
                         self.first_update = {
-                            'windows': len(indices), 'targets': len(target),
+                            'windows': len(indices), 'targets': int(mask.sum()),
                             'before': loss.item() * self.scale,
-                            'after': (updated[mask] - target).abs().mean().item() * self.scale,
+                            'after': self._loss(updated, train_y[indices], mask).item() * self.scale,
                         }
             self.model.eval()
             with torch.no_grad():
                 estimate = self.model(valid_h, valid_k)
-                validation_loss = (estimate[valid_mask] - valid_y[valid_mask]).abs().mean().item()
-            self.validation_mae.append(validation_loss * self.scale)
+                validation_loss = self._loss(estimate, valid_y, valid_mask).item()
+                mae = (estimate[valid_mask] - valid_y[valid_mask]).abs().mean().item()
+            self.validation_loss.append(validation_loss * self.scale)
+            self.validation_mae.append(mae * self.scale)
             if validation_loss < best_loss - 1e-6:
                 best_loss = validation_loss
                 self.best_epoch = epoch
