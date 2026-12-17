@@ -118,3 +118,16 @@ window.startTalk = function startTalk(pages, options) {
   document.onfullscreenchange = () => document.fullscreenElement ? setButton(full,'shrink','退出全屏') : setButton(full,'expand','全屏');
   render(0);
 };
+
+// Both classroom decks use the same diagram and read-aloud panels.
+window.talkLayout = (() => {
+  // Keep all speaker text on screen, independent of drawing and playback time.
+  function page(section,title,draw,body,key,closing,update) {
+    return [section,title,draw,`<p>${body}</p><strong>${key}</strong><p>${closing}</p>`,update];
+  }
+  function figure(title,source,draw,caption) {
+    return () => `<figure><figcaption><b>${title}</b><span>${source}</span></figcaption>
+      <div class="visual">${draw()}</div><div class="legend">${caption}</div></figure>`;
+  }
+  return {page, figure};
+})();

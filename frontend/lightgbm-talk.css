@@ -225,3 +225,37 @@ footer { width: min(1050px,92%); margin: 0 auto; padding: 0 0 14px; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; }
 }
+
+/* Fit the order cards and the two forks inside the drawing panel. */
+@media (min-width: 751px) {
+  .tree-deck .tree { font-size: .82em; }
+  .tree-deck .tree :is(.trunk, .split > b) { padding-inline: .34em; white-space: nowrap; }
+}
+.tree-deck .visual .round > * { padding-inline: .44em; }
+.tree-deck .visual .pair { gap: .8em; }
+.tree-deck .visual .rank span, .tree-deck .visual .rank b { padding-inline: .6em; }
+.tree-deck .visual .sort { gap: .65em; }
+.tree-deck .visual .pile { padding-inline: .6em; }
+.tree-deck .visual .ticket { width: 5.2em; }
+.tree-deck .visual .lineup { gap: .45em; }
+.tree-deck .visual .rounds { font-variant-numeric: tabular-nums; }
+@container (max-width: 515px) {
+  .tree-deck .visual .sort, .tree-deck .visual .orders { font-size: .96em; }
+  .tree-deck .visual .ticket { width: 4.65em; }
+  .tree-deck .visual .ticket b { font-size: 1.35em; }
+  .tree-deck .visual .pair { font-size: .97em; gap: .4em; }
+  .tree-deck .visual .trip { width: 3.5em; }
+  .tree-deck .visual .calendar { width: 8.5em; }
+  .tree-deck .visual .round { font-size: .94em; }
+  .tree-deck .visual .round > * { padding-inline: .18em; }
+  .tree-deck .visual .barrow { font-size: 1em; }
+  .tree-deck .visual .rank { font-size: .94em; }
+  .tree-deck .visual .rank span, .tree-deck .visual .rank b { padding-inline: .3em; }
+  .tree-deck .visual .scores strong { font-size: 1.25em; }
+}
+@media (max-width: 750px) {
+  .tree-deck .visual .tree { font-size: .92em; }
+  .tree-deck .tree .split:nth-child(2) { margin-bottom: 3.8em; }
+  .tree-deck .tree .split:last-child { margin-top: 3.8em; }
+  .tree-deck .tree .fork { gap: 1.1em; }
+}

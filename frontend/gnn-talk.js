@@ -121,14 +121,7 @@
       ${entry('<div class="trial">试着把 w 调到 4.1：预测 18.2，误差 1.8</div>',1800)}
     </div>`;
   }
-  // Keep all speaker text on screen, independent of drawing and playback time.
-  function page(section,title,draw,body,key,closing,update) {
-    return [section,title,draw,`<p>${body}</p><strong>${key}</strong><p>${closing}</p>`,update];
-  }
-  function figure(title,source,draw,caption) {
-    return () => `<figure><figcaption><b>${title}</b><span>${source}</span></figcaption>
-      <div class="visual">${draw()}</div><div class="legend">${caption}</div></figure>`;
-  }
+  const {page, figure} = window.talkLayout;
   const pages = [
     page('全貌 · 向前计算','苏州仓怎么猜需求？',()=>network(false),
       '先看左图。每个仓把过去的订单记下来，苏州再听听邻仓的消息，结合自己的情况，猜出要多少箱。这就是图神经网络，简称 GNN。',
