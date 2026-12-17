@@ -200,7 +200,7 @@
       $('clock').textContent=`${time(elapsed)} / ${time(total)}`;
     }
     function tick(now) {
-      elapsed=Math.min(total,elapsed+(now-last)*Number($('speed').value));
+      elapsed=Math.min(total,elapsed+(Math.max(0, now-last))*Number($('speed').value));
       last=now;
       paint();
       if(elapsed===total) stop();

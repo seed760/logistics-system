@@ -20,7 +20,7 @@
 
 ## 当前状态
 
-- 2026-12-17：课堂按[六页网页汇报](frontend/presentation.html) → 回放与两套 15 页图解 → 苏州应用与方法对比来讲。交付时执行 `python scripts/build_classroom.py`，仅复制 `dist/多仓补货课堂汇报.html`。离线验证需将单文件放入空目录，覆盖第 4 页跳转、原回放日期保留及返回第 5 页。详见 README。
+- 2026-12-17：课堂用[十页网页汇报](frontend/presentation.html)，第 5 页的回放和两套 15 页图解各开独立标签页，第 6–9 页结合训练轮数和缺货图讲 v0.1.0 至 v0.4.0，最后一页保留三种方法的通俗总结。交付时执行 `python scripts/build_classroom.py`，仅复制 `dist/多仓补货课堂汇报.html`。离线验证需将单文件放入空目录，覆盖第 5 页另开标签、跨页切换、原回放日期及图解进度保留。详见 README。
 
 - 两份 Parquet、Stockpyl 1.0.2 wheel、ECharts 6.0.0 npm 包及浏览器脚本已下载并校验。用 `python scripts/fetch_inputs.py --verify-only` 重验。Git 会忽略原始数据和下载包。训练集 90 日，官方评估集 7 日。训练段覆盖粗筛的商品候选和口径见 [数据说明](data/README.md)。
 - SKU 4 的五组公开销量评估与箱数仿真分开。正式回测读取已签入的两份 35 天场景，分别运行三组并导出回放，支持三选二。14 天双组导入样例不参与排名。回放页可直接打开 [LightGBM](frontend/lightgbm-talk.html) 和 [GNN](frontend/gnn-talk.html) 两套 15 页原理动画。两套均采用左图右讲稿。LightGBM 从四张订单分组讲到 183 棵树累加，GNN 先用详细课堂的两张网络图讲全貌，再讲 GRU、边权和融合、预测及链式求导。两套均用苏州仓 7 月 4 日预测 7 月 6 日的仿真案例。「更多动画」保留详细课堂与高峰复盘。传统组手算见讲稿。

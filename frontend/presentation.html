@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; base-uri 'none'">
-  <title>一箱货的时间差 · 多仓需求预测与补货决策</title>
+  <title>常见物流调度方式对比与仿真实验</title>
   <link rel="stylesheet" href="./presentation.css">
   <script defer src="./presentation.js"></script>
 </head>
@@ -32,8 +32,8 @@
     <section class="cover dark" data-name="封面" aria-labelledby="s1">
       <div class="intro">
         <p class="kicker">物流系统课程设计</p>
-        <h1 id="s1">一箱货的<br><em>时间差</em></h1>
-        <p class="subtitle">从需求预测到五仓补货决策</p>
+        <h1 id="s1">常见物流调度方式<br><em>对比与仿真实验</em></h1>
+        <p class="subtitle">基于 Stockpyl 仿真架构<br>对 LightGBM 与 GNN 算法的原理透析</p>
         <div class="byline"><p>组员 <b>陈家豪　何炫均</b></p><p>汇报人 <b>陈家豪</b></p></div>
       </div>
       <svg class="network" viewBox="0 0 660 565" role="img" aria-label="华东中心仓向合肥、南京、上海、杭州和苏州配送，苏州线路需要两天。">
@@ -58,21 +58,34 @@
         </g>
       </svg>
     </section>
+    <section data-name="预测方法" aria-labelledby="history" hidden>
+      <p class="kicker">方法的来历与应用</p>
+      <h2 id="history">预测周六的销量，可以参考哪些线索？</h2>
+      <div class="history">
+        <article><h3>同星期均值</h3><div><b>参考过去几个周六</b><p>20 世纪 20 年代的经典统计方法就用移动平均来观察趋势。我们把星期几相同的日子放在一起，取前两个周六的平均值。</p></div></article>
+        <article><h3>LightGBM</h3><div><b>找出什么情况下会多卖</b><p>2017 年发表的 LightGBM 论文介绍了如何高效训练决策树。在 M5 预测比赛中，参赛团队用它预测沃尔玛各门店的商品销量。</p></div></article>
+        <article><h3>GNN 图神经网络</h3><div><b>看看其他地点发生了什么</b><p>2009 年，Scarselli 等人发表了图神经网络模型论文。谷歌地图用它估算车程。2025 年，研究者用它分析 45 家沃尔玛门店的关联，预测销量。</p></div></article>
+      </div>
+      <p class="takeaway"><strong>京东物流超脑</strong>用仿真规划仓储和运输网络。京东的「京慧」平台则把销量预测、库存预警和智能补货连起来。</p>
+      <details class="sources"><summary>资料出处</summary>
+        <p>移动平均：Hyndman 与 Athanasopoulos，《Forecasting: Principles and Practice》第 2 版，第 6 章。LightGBM：Ke 等，NIPS 2017。M5：arXiv 2107.06675。</p>
+        <p>图神经网络：Scarselli 等，IEEE TNN 2009。路况：Google DeepMind，2020。多店销量：Singh 与 Dayama，2025 年预印本 arXiv 2511.19267。京东物流超脑：京东物流《2024 年环境、社会及治理报告》，第 17、18 页。</p>
+      </details>
+    </section>
     <section data-name="实验设计" aria-labelledby="s2" hidden>
       <p class="kicker">实验设计</p>
-      <h2 id="s2">换一种预测方法，能少欠多少货？</h2>
-      <p class="lead">一个中心仓给五个区域仓供货。每天预测未来七天的需求，三组只换预测方法。</p>
-      <div class="columns study">
-        <div class="methods">
-          <div><b>同星期均值</b><p>前两个周六各卖了多少？取个平均。</p></div>
-          <div><b>LightGBM</b><p>在相似的日子里，我们通常会猜多还是猜少？</p></div>
-          <div><b>GNN 图神经网络</b><p>看看其他仓的动静，能帮本仓猜得更准吗？</p></div>
-        </div>
+      <h2 id="s2">三组只换预测方法，发货规则相同</h2>
+      <div class="columns design">
+        <ol class="flow">
+          <li><b>预测未来七天的需求</b><p>同星期均值、LightGBM、GNN 各给一份答案。</p></li>
+          <li><b>HiGHS 安排今天的发货</b><p>三组共用一套运力、库存和费用标准。</p></li>
+          <li><b>Stockpyl 逐日模拟收发货</b><p>记下当天到货、库存和欠单，明天重新计算。</p></li>
+        </ol>
         <div class="notes">
           <h3>真实销量从哪来？</h3>
           <p>叮咚公开的 <strong>FreshRetailNet-50K</strong> 记录了 898 家门店的生鲜销量。我们用它评估预测，提取一周内的需求规律。</p>
           <h3>补货效果怎么比？</h3>
-          <p>在 <strong>Stockpyl</strong> 库存仿真平台上，分别模拟平稳需求和错峰促销。三组面对同一批订单，比谁能立即交付更多，谁的总成本更低。</p>
+          <p>在 <strong>Stockpyl</strong> 库存仿真平台上，同一场景的三组面对相同的订单。看当场能交付多少、还缺多少，以及总共花了多少钱。</p>
         </div>
       </div>
       <small>销量来源：Dingdong-Inc，FreshRetailNet-50K（CC BY 4.0）。五仓的箱数和成本来自项目仿真。</small>
@@ -103,30 +116,140 @@
       </div>
       <p class="takeaway">目标是让<strong>运费、库存费和欠单罚费</strong>加起来尽量低。每天排七天，只执行今天的计划。</p>
     </section>
-    <section class="dark demo" data-name="现场演示" aria-labelledby="s4" hidden>
-      <p class="kicker">现场演示　/　苏州仓</p>
-      <h2 id="s4">今天是周四，周六会要多少箱？</h2>
-      <p class="lead">从中心仓到苏州要两天。想赶上周六，今天就得装车。</p>
-      <figure class="week" aria-label="前两个周六，苏州仓需求分别为19箱和17箱。请预测7月6日的需求。">
-        <div><span>6 月 22 日　周六</span><b>19 <i>箱</i></b></div>
-        <div><span>6 月 29 日　周六</span><b>17 <i>箱</i></b></div>
-        <div><span>7 月 6 日　周六</span><b>？<i>箱</i></b></div>
-      </figure>
-      <div class="enter"><a href="./index.html" target="_blank" rel="noopener" id="launch">进入补货回放 <svg viewBox="0 0 24 24"><use href="#arrow"/></svg></a><p>先看 7 月 4 日的预测，再看 7 月 6 日的到货和欠单。</p></div>
-    </section>
-    <section data-name="现实应用" aria-labelledby="s5" hidden>
-      <p class="kicker">现实应用　/　生鲜门店周末备货</p>
-      <h2 id="s5">两组都收到 21 箱，欠单怎么差了一箱？</h2>
-      <p class="lead">苏州仓周六接到 37 箱订单。两种方案当天到货一样多，差别出在周五收店时。</p>
-      <figure class="compare">
-        <figcaption>7 月 6 日苏州仓　·　错峰促销仿真，v0.1.0，单位：箱</figcaption>
-        <div class="stock"><strong>LightGBM</strong><div class="bar first"><span>余 1</span><b>到货 21</b><em>欠 15</em></div></div>
-        <div class="stock"><strong>GNN</strong><div class="bar"><b>到货 21</b><em>欠 16</em></div></div>
-      </figure>
-      <div class="columns practice">
-        <div><h3>门店订货要往前推</h3><p>周六要做促销，周四发车前就得把活动告诉仓库。等货架空了再补，最快也要周一才到。</p></div>
-        <div><h3>多留一箱也有代价</h3><p>这次多留的一箱刚好卖掉。换成平稳场景，周六只要 18 箱，备多的生鲜就得冷藏，还可能损耗。</p></div>
+    <section class="scenario" data-name="实验场景" aria-labelledby="scenarioTitle" hidden>
+      <p class="kicker">实验场景　/　华东仓网</p>
+      <h2 id="scenarioTitle">一个中心仓，怎样给五个需求仓补货？</h2>
+      <p class="lead">同一种商品，连续模拟 35 天。货从中心仓出发，各仓之间不调货。</p>
+      <div class="territory">
+        <figure>
+          <svg viewBox="0 0 1000 400" role="img" aria-label="华东中心仓发货到上海和南京要一天，到苏州和杭州两天，到合肥三天。">
+            <g class="geo">
+                <path class="sea" d="M715 -5 Q735 21 747 32 L762 52 791 66 810 85 850 95 857 119 847 133 862 160 823 164 796 154 758 146 729 135 746 159 786 178 809 196 836 202 865 225 843 246 819 250 813 245 780 248 760 258 741 257 721 268 704 274 687 288 652 299 674 304 714 295 756 298 805 296 833 294 854 310 845 315 876 323 888 331 859 340 851 355 867 364 835 375 844 386 824 405 H1005 V-5Z"/>
+                <path class="land" d="M764 151 Q814 160 864 181 L849 189 815 179 777 162Z M817 190L851 198 843 202 824 198Z M885 300L898 297 927 303 918 310 903 310 897 320 876 310Z M935 318L949 322 937 330 927 324Z M891 373L881 346 903 352 903 363Z M922 272L932 261 942 273 927 279Z M874 235L886 232 881 240Z"/>
+                <path class="river" d="M-5 365 C50 311 105 345 143 298 S206 284 238 246 Q255 225 288 214 C332 197 296 155 341 135 S340 86 395 93 S451 47 496 64 S525 109 588 104 Q646 96 676 115 L744 146 M486 406 Q520 363 566 355 Q630 339 611 321 L670 300"/>
+                <path class="sea" d="M548 199L569 178 580 190 602 187 600 199 621 193 616 207 643 215 630 222 634 240 611 237 590 246 562 237 557 219Z M156 160L173 154 192 166 212 160 227 173 214 180 181 176 172 181 154 173Z M410 26L418 13 445 17 463 33 444 38 428 30Z M469 163L482 157 498 167 490 178 472 178Z"/>
+                          </g>
+            <g fill="none" stroke="#107260" stroke-width="5" stroke-linecap="round">
+              <path d="M803 204 Q550 -111 125 131"/><path d="M803 204 Q575 55 376 102"/>
+              <path d="M803 204 L661 196"/><path d="M803 204 Q750 294 592 323"/>
+              <path d="M803 204 L780 224 815 270" stroke-dasharray="6 7"/>
+            </g>
+            <g fill="#086655" stroke="white" stroke-width="5"><circle cx="125" cy="131" r="13"/><circle cx="376" cy="102" r="13"/><circle cx="661" cy="196" r="13"/><circle cx="592" cy="323" r="13"/><circle cx="780" cy="224" r="11"/></g>
+            <path d="m803 181 22 23-22 22-22-22Z" stroke="#fff" fill="#c56317" stroke-width="4"/>
+            <g text-anchor="middle" font-size="34" font-weight="bold" stroke="#eff5f0" stroke-width="9" paint-order="stroke" fill="#133f40">
+              <text x="125" y="187">合肥 3 天</text><text x="376" y="156">南京 1 天</text><text x="570" y="233">苏州 2 天</text><text x="492" y="368">杭州 2 天</text><text x="866" y="304">上海 1 天</text>
+              <text x="829" y="148" fill="#973f00">华东中心仓</text>
+            </g>
+          </svg>
+          <figcaption>从发货到入库的天数。苏州周六要用的货，周四就得发。</figcaption>
+        </figure>
+        <div class="notes">
+          <h3>平稳需求</h3><p>没有促销，苏州周六要 18 箱。</p>
+          <h3>错峰促销</h3><p>上海先促销，苏州周六需求涨到 37 箱。苏州没有提前公告。</p>
+          <h3>计划内错峰</h3><p>订单和上面完全一样。这次苏州提前公布活动日期，销量仍要靠预测。</p>
+        </div>
       </div>
+      <nav class="enter" aria-label="另开演示页面">
+        <a href="./index.html" target="_blank" rel="noopener" id="launch">进入补货回放 <svg viewBox="0 0 24 24"><use href="#arrow"/></svg></a>
+        <a href="./lightgbm-talk.html" target="_blank" rel="noopener">LightGBM 动画 ↗</a>
+        <a href="./gnn-talk.html" target="_blank" rel="noopener">GNN 动画 ↗</a>
+        <a href="./models.html" target="_blank" rel="noopener">更多动画 ↗</a>
+      </nav>
+    </section>
+    <section class="iteration" data-name="v0.1.0" aria-labelledby="v1" hidden>
+      <p class="kicker">v0.1.0　/　先看本仓公告</p>
+      <h2 id="v1">两种模型为什么都没猜到 37 箱？</h2>
+      <p class="lead">7 月 4 日，苏州要备周六的货。前两个周六分别需要 19 箱和 17 箱。</p>
+      <div class="columns">
+        <figure>
+          <figcaption>7 月 6 日苏州需求预测（箱）</figcaption>
+          <div class="forecast-row"><span>同星期均值</span><meter value="18" min="0" max="40"></meter><b>18</b></div>
+          <div class="forecast-row"><span>LightGBM</span><meter value="19.42" min="0" max="40"></meter><b>19.42</b></div>
+          <div class="forecast-row"><span>GNN</span><meter value="19.34" min="0" max="40"></meter><b>19.34</b></div>
+          <div class="forecast-row"><span>实际需求</span><meter value="37" min="0" max="40"></meter><b>37</b></div>
+        </figure>
+        <div class="notes">
+          <h3>先按平常的周六来猜</h3><p>同星期均值猜 18 箱。两种模型还看各仓的历史需求和本仓日历，分别猜了 19.42 箱和 19.34 箱。</p>
+          <h3>少了哪条消息？</h3><p>苏州没发活动公告，上海却已经宣布周五促销。能不能让苏州也看看上海的日历？</p>
+        </div>
+      </div>
+      <div class="training"><span><b>LightGBM</b>　训练 208 轮，选第 183 轮</span><span><b>GNN</b>　训练 83 轮，选第 71 轮</span></div>
+      <small>错峰促销。LightGBM 每轮加一棵树，GNN 每轮读一遍训练集。两者都选验证集上表现最好的一轮。</small>
+    </section>
+    <section class="iteration" data-name="v0.2.0" aria-labelledby="v2" hidden>
+      <p class="kicker">v0.2.0　/　共享活动日历</p>
+      <h2 id="v2">如果苏州能看到上海的促销日历呢？</h2>
+      <p class="lead">上海周五促销，苏州周六可能会忙起来。车要跑两天，等看到销量再发货就晚了。</p>
+      <div class="columns">
+        <figure>
+          <figcaption>错峰促销 · 五仓 35 天累计缺货（箱）</figcaption>
+          <div class="legend"><span>v0.1.0</span><span>v0.2.0</span></div>
+          <div class="measure"><b>LightGBM</b>
+            <div class="scale"><meter min="0" max="600" value="547"></meter>547</div>
+            <div class="scale"><meter min="0" max="600" value="545"></meter>545</div>
+          </div>
+          <div class="measure"><b>GNN</b>
+            <div class="scale"><meter min="0" max="600" value="576"></meter>576</div>
+            <div class="scale"><meter min="0" max="600" value="529"></meter>529</div>
+          </div>
+        </figure>
+        <div class="notes">
+          <h3>把其他仓的日历也交给模型</h3><p>两种模型都能看到各仓未来七天已公布的活动。日历只告诉它哪天有活动，不告诉它能卖多少。</p>
+          <h3>有帮助，但没抓住高峰</h3><p>比起初版，LightGBM 少缺 2 箱，GNN 少缺 47 箱。但苏州要 37 箱的那天，GNN 仍只猜了 19.81 箱。</p>
+        </div>
+      </div>
+      <div class="training"><span><b>LightGBM</b>　训练 212 轮，选第 187 轮</span><span><b>GNN</b>　训练 83 轮，选第 71 轮</span></div>
+      <small>缺货指当天没能立即交付的需求。这里比较两个完整版本，差值还包含输入维度变化的影响。</small>
+    </section>
+    <section class="iteration" data-name="v0.3.0" aria-labelledby="v3" hidden>
+      <p class="kicker">v0.3.0　/　加入活动时间差</p>
+      <h2 id="v3">促销过了几天，会影响本仓需求吗？</h2>
+      <p class="lead">南京 7 月 15 日开始促销，17 日结束。要预测苏州 19 日的需求，距离开始有 4 天，距离结束有 2 天。</p>
+      <div class="columns">
+        <figure>
+          <figcaption>错峰促销 · 五仓 35 天累计缺货（箱）</figcaption>
+          <div class="legend"><span>v0.2.0</span><span>v0.3.0</span></div>
+          <div class="measure"><b>LightGBM</b>
+            <div class="scale"><meter min="0" max="600" value="545"></meter>545</div>
+            <div class="scale"><meter min="0" max="600" value="565"></meter>565</div>
+          </div>
+          <div class="measure"><b>GNN</b>
+            <div class="scale"><meter min="0" max="600" value="529"></meter>529</div>
+            <div class="scale"><meter min="0" max="600" value="578"></meter>578</div>
+          </div>
+        </figure>
+        <div class="notes">
+          <h3>把这两个间隔直接算出来</h3><p>给模型加上距活动开始、结束的天数，看它能否学到其他仓促销后，本仓隔多久会忙起来。</p>
+          <h3>结果反而多缺了货</h3><p>LightGBM 多缺 20 箱，GNN 多缺 49 箱。再看 GNN 的 166 次到货日预测，猜少的次数从 68 次升到 84 次。</p>
+        </div>
+      </div>
+      <div class="training"><span><b>LightGBM</b>　训练 184 轮，选第 159 轮</span><span><b>GNN</b>　训练 33 轮，选第 21 轮</span></div>
+      <small>两个促销场景里，加入时间差后缺货都增加了。下一版回到 v0.2.0 的日历输入，改试另一种评分方法。</small>
+    </section>
+    <section class="iteration" data-name="v0.4.0" aria-labelledby="v4" hidden>
+      <p class="kicker">v0.4.0　/　调整训练评分</p>
+      <h2 id="v4">少猜一箱和多猜一箱，代价一样吗？</h2>
+      <p class="lead">如果低估需求会让顾客等货，就让模型训练时更在意低估。发货约束和仿真费用保持不变。</p>
+      <div class="columns">
+        <figure>
+          <figcaption>错峰促销 · 五仓 35 天累计缺货（箱）</figcaption>
+          <div class="legend"><span>v0.2.0</span><span>v0.4.0</span></div>
+          <div class="measure"><b>LightGBM</b>
+            <div class="scale"><meter min="0" max="600" value="545"></meter>545</div>
+            <div class="scale"><meter min="0" max="600" value="437"></meter>437</div>
+          </div>
+          <div class="measure"><b>GNN</b>
+            <div class="scale"><meter min="0" max="600" value="529"></meter>529</div>
+            <div class="scale"><meter min="0" max="600" value="399"></meter>399</div>
+          </div>
+        </figure>
+        <div class="notes">
+          <h3>回到 v0.2.0，只改评分</h3><p>少估一箱扣两分，多估一箱扣一分。重新训练后，LightGBM 少缺 108 箱，GNN 少缺 130 箱。</p>
+          <h3>少缺货，也要多备货</h3><p>GNN 日均库存从 16.86 增到 24.51 箱，提前期平均绝对误差从 4.21 增到 4.56 箱。少缺货，预测却没更准。</p>
+        </div>
+      </div>
+      <div class="training"><span><b>LightGBM</b>　训练 136 轮，选第 111 轮</span><span><b>GNN</b>　训练 33 轮，选第 21 轮</span></div>
+      <small>按本次仿真计费，GNN 的欠单罚费省了 735，库存费和运费多花 80，合计节省 655。</small>
     </section>
     <section data-name="方法总结" aria-labelledby="s6" hidden>
       <p class="kicker">方法总结</p>
@@ -166,7 +289,7 @@
     </section>
   </main>
   <footer id="controls">
-    <div class="counter"><output id="number" aria-live="polite">01 / 06</output><span id="name">封面</span></div>
+    <div class="counter"><output id="number" aria-live="polite">01 / 10</output><span id="name">封面</span></div>
     <nav id="chapters" aria-label="跳转页面"></nav>
     <div class="actions">
       <button id="prev" title="上一页（←）" aria-label="上一页"><svg viewBox="0 0 24 24"><use href="#arrow"/></svg></button>
@@ -174,13 +297,7 @@
       <button class="full" title="切换全屏（F）">全屏</button>
     </div>
   </footer>
-  <aside id="show" aria-label="课堂演示" hidden>
-    <nav aria-label="演示切换">
-      <button id="return">← 返回汇报</button>
-      <button data-page="index">补货回放</button><button data-page="lightgbm-talk">LightGBM</button><button data-page="gnn-talk">GNN</button><button data-page="models">更多动画</button>
-      <button class="full">全屏</button><button id="resume">继续讲应用 →</button>
-    </nav>
-  </aside>
+  <div id="show" hidden></div>
   <noscript>请使用允许 JavaScript 的现代浏览器打开。</noscript>
   <!-- classroom-pages -->
 </body>

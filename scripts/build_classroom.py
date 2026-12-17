@@ -39,7 +39,7 @@ def inline(name: str) -> str:
         page = match[1]
         if page not in PAGES:
             raise ValueError(f'Missing embedded page: {page}')
-        return f'href="#{page}" data-view="{page}"'
+        return f'href="#{page}" target="_blank" rel="noopener" data-view="{page}"'
 
     html = LINK.sub(link, html)
     if re.search(r'<(?:link |script [^>]*src=|a\s[^>]*href="[^#])', html, re.I):
