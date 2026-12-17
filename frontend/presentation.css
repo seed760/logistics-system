@@ -101,6 +101,13 @@ meter::-moz-meter-bar { background:var(--fill) }
 .sources { color:var(--sub); font-size:.77rem; margin-top:.5rem }
 .sources summary { cursor:pointer; width:fit-content }
 .sources p { margin:.4rem 0 }
+.cost-comparison { width:100%; border-collapse:collapse; font-size:.87rem; font-variant-numeric:tabular-nums }
+.cost-comparison :is(th,td) { padding:.46rem 0; border-bottom:1px solid var(--line); text-align:right; white-space:nowrap }
+.cost-comparison th:first-child { white-space:normal; text-align:left; padding-right:.38rem }
+.cost-comparison td { padding-left:.48rem }
+.cost-comparison tbody th { font-weight:500 }
+.cost-comparison tbody tr:last-child > * { color:var(--accent); font-weight:700; border-bottom:0 }
+.cost-comparison tbody tr:first-child td:last-child { color:#97450d; font-weight:700 }
 .training { display:flex; gap:1.8rem; flex-wrap:wrap; border-top:1px solid var(--line); padding-top:.85rem; font-size:.91rem; font-variant-numeric:tabular-nums }
 .training b { color:#225eb7 }
 .training span+span b { color:#7142b2 }
@@ -149,6 +156,7 @@ iframe { border:0; width:100%; height:100%; display:block }
   .history article { gap:.45rem }
   .enter,.training { flex-direction:column; align-items:flex-start; gap:.8rem }
   .iteration figure { padding:.75rem }
+  .cost-comparison { font-size:.81rem }
   .forecast-row { grid-template-columns:5.5rem 1fr 2.6rem; font-size:.8rem }
   .iteration .legend { gap:.55rem; flex-wrap:wrap }
   .measure .scale { font-size:.82rem }

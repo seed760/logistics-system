@@ -66,10 +66,9 @@
         <article><h3>LightGBM</h3><div><b>找出什么情况下会多卖</b><p>2017 年发表的 LightGBM 论文介绍了如何高效训练决策树。在 M5 预测比赛中，参赛团队用它预测沃尔玛各门店的商品销量。</p></div></article>
         <article><h3>GNN 图神经网络</h3><div><b>看看其他地点发生了什么</b><p>2009 年，Scarselli 等人发表了图神经网络模型论文。谷歌地图用它估算车程。2025 年，研究者用它分析 45 家沃尔玛门店的关联，预测销量。</p></div></article>
       </div>
-      <p class="takeaway"><strong>京东物流超脑</strong>用仿真规划仓储和运输网络。京东的「京慧」平台则把销量预测、库存预警和智能补货连起来。</p>
       <details class="sources"><summary>资料出处</summary>
         <p>移动平均：Hyndman 与 Athanasopoulos，《Forecasting: Principles and Practice》第 2 版，第 6 章。LightGBM：Ke 等，NIPS 2017。M5：arXiv 2107.06675。</p>
-        <p>图神经网络：Scarselli 等，IEEE TNN 2009。路况：Google DeepMind，2020。多店销量：Singh 与 Dayama，2025 年预印本 arXiv 2511.19267。京东物流超脑：京东物流《2024 年环境、社会及治理报告》，第 17、18 页。</p>
+        <p>图神经网络：Scarselli 等，IEEE TNN 2009。路况：Google DeepMind，2020。多店销量：Singh 与 Dayama，2025 年预印本 arXiv 2511.19267。</p>
       </details>
     </section>
     <section data-name="实验设计" aria-labelledby="s2" hidden>
@@ -202,9 +201,9 @@
       <small>缺货指当天没能立即交付的需求。这里比较两个完整版本，差值还包含输入维度变化的影响。</small>
     </section>
     <section class="iteration" data-name="v0.3.0" aria-labelledby="v3" hidden>
-      <p class="kicker">v0.3.0　/　加入活动时间差</p>
-      <h2 id="v3">促销过了几天，会影响本仓需求吗？</h2>
-      <p class="lead">南京 7 月 15 日开始促销，17 日结束。要预测苏州 19 日的需求，距离开始有 4 天，距离结束有 2 天。</p>
+      <p class="kicker">v0.3.0　/　加入促销时间差</p>
+      <h2 id="v3">多给模型一条线索，为什么又退回上一版？</h2>
+      <p class="lead">7 月 19 日，距南京促销开始 4 天、结束 2 天。我们用这两个间隔来预测苏州的需求。</p>
       <div class="columns">
         <figure>
           <figcaption>错峰促销 · 五仓 35 天累计缺货（箱）</figcaption>
@@ -219,37 +218,41 @@
           </div>
         </figure>
         <div class="notes">
-          <h3>把这两个间隔直接算出来</h3><p>给模型加上距活动开始、结束的天数，看它能否学到其他仓促销后，本仓隔多久会忙起来。</p>
-          <h3>结果反而多缺了货</h3><p>LightGBM 多缺 20 箱，GNN 多缺 49 箱。再看 GNN 的 166 次到货日预测，猜少的次数从 68 次升到 84 次。</p>
+          <h3>邻仓促销后，本仓隔几天会忙？</h3>
+          <p>我们希望模型学会这个时间差。可在错峰促销中，LightGBM 比上一版多缺了 20 箱，GNN 多缺了 49 箱。</p>
+          <h3>是过拟合吗？</h3>
+          <p>模型可能把训练中碰巧相同的间隔当成了固定规律。只看缺货量，还不能断定是过拟合。</p>
         </div>
       </div>
       <div class="training"><span><b>LightGBM</b>　训练 184 轮，选第 159 轮</span><span><b>GNN</b>　训练 33 轮，选第 21 轮</span></div>
-      <small>两个促销场景里，加入时间差后缺货都增加了。下一版回到 v0.2.0 的日历输入，改试另一种评分方法。</small>
+      <small>三个场景里，两种模型的缺货量都增加了。我们暂停添加特征，退回 v0.2.0 的日历输入。</small>
     </section>
     <section class="iteration" data-name="v0.4.0" aria-labelledby="v4" hidden>
-      <p class="kicker">v0.4.0　/　调整训练评分</p>
-      <h2 id="v4">少猜一箱和多猜一箱，代价一样吗？</h2>
-      <p class="lead">如果低估需求会让顾客等货，就让模型训练时更在意低估。发货约束和仿真费用保持不变。</p>
+      <p class="kicker">v0.4.0　/　按缺货和库存的代价调整训练目标</p>
+      <h2 id="v4">预测得更准，补货就更省钱吗？</h2>
+      <p class="lead">在这次仿真里，一箱货多存一天，比欠顾客一箱货一天便宜。那少猜一箱和多猜一箱，还该扣一样的分吗？</p>
       <div class="columns">
         <figure>
-          <figcaption>错峰促销 · 五仓 35 天累计缺货（箱）</figcaption>
-          <div class="legend"><span>v0.2.0</span><span>v0.4.0</span></div>
-          <div class="measure"><b>LightGBM</b>
-            <div class="scale"><meter min="0" max="600" value="545"></meter>545</div>
-            <div class="scale"><meter min="0" max="600" value="437"></meter>437</div>
-          </div>
-          <div class="measure"><b>GNN</b>
-            <div class="scale"><meter min="0" max="600" value="529"></meter>529</div>
-            <div class="scale"><meter min="0" max="600" value="399"></meter>399</div>
-          </div>
+          <figcaption>GNN 在错峰促销中的表现（五仓，35 天）</figcaption>
+          <table class="cost-comparison">
+            <thead><tr><th scope="col">指标</th><th scope="col">v0.2.0</th><th scope="col">v0.4.0</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">提前期平均绝对误差（箱）</th><td>4.21</td><td>4.56 ↑</td></tr>
+              <tr><th scope="row">日均库存（箱）</th><td>16.86</td><td>24.51 ↑</td></tr>
+              <tr><th scope="row">累计缺货（箱）</th><td>529</td><td>399 ↓</td></tr>
+              <tr><th scope="row">仿真总成本</th><td>8129.40</td><td>7474.40 ↓</td></tr>
+            </tbody>
+          </table>
         </figure>
         <div class="notes">
-          <h3>回到 v0.2.0，只改评分</h3><p>少估一箱扣两分，多估一箱扣一分。重新训练后，LightGBM 少缺 108 箱，GNN 少缺 130 箱。</p>
-          <h3>少缺货，也要多备货</h3><p>GNN 日均库存从 16.86 增到 24.51 箱，提前期平均绝对误差从 4.21 增到 4.56 箱。少缺货，预测却没更准。</p>
+          <h3>让模型更在意低估</h3>
+          <p>沿用 v0.2.0 的日历，改一下模型训练的评分规则，也就是损失函数：少估一箱扣 2 分，多估一箱扣 1 分。</p>
+          <h3>误差变大了，钱省在哪儿？</h3>
+          <p>GNN 多备了货，库存费多了 67，运费多了 13，却省下 735 的欠单罚费。算下来，总成本少了 <strong>655</strong>。</p>
         </div>
       </div>
       <div class="training"><span><b>LightGBM</b>　训练 136 轮，选第 111 轮</span><span><b>GNN</b>　训练 33 轮，选第 21 轮</span></div>
-      <small>按本次仿真计费，GNN 的欠单罚费省了 735，库存费和运费多花 80，合计节省 655。</small>
+      <small>企业选补货策略，要看缺货和积压各要花多少钱。如果换成容易变质的生鲜，多备货就未必划算了。</small>
     </section>
     <section data-name="方法总结" aria-labelledby="s6" hidden>
       <p class="kicker">方法总结</p>
