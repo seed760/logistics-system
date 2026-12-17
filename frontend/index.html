@@ -27,9 +27,11 @@
   <header><div class="wrap row top">
     <div class="row brand"><span class="logo"><svg><use href="#box"/></svg></span><h1>多仓补货仿真回放</h1></div>
     <nav class="segments row" id="scenes" aria-label="需求场景"></nav>
-    <a href="./models.html" id="modelLesson" class="row" target="_blank" rel="noopener" title="在新窗口打开预测动画">
-      <svg aria-hidden="true"><use href="#start"/></svg>预测动画
-    </a>
+    <nav id="modelLesson" class="row" aria-label="预测动画">
+      <a href="./lightgbm-talk.html" target="_blank" rel="noopener" title="LightGBM 对话版 · 15 页"><svg aria-hidden="true"><use href="#start"/></svg>LightGBM 动画</a>
+      <a href="./gnn-talk.html" target="_blank" rel="noopener" title="GNN 对话版 · 15 页"><svg aria-hidden="true"><use href="#start"/></svg>GNN 动画</a>
+      <a href="./models.html" target="_blank" rel="noopener">更多动画</a>
+    </nav>
     <div class="row source"><span id="fileName"></span><button id="reset" hidden>恢复内置</button>
       <button class="row bordered" id="import"><svg><use href="#upload"/></svg>导入本地 JSON</button>
       <input id="file" type="file" accept=".json,application/json" hidden>

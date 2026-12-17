@@ -39,12 +39,14 @@ header { background: white; border-bottom: 1px solid var(--line); }
 .segments button { width: 98px; font-weight: 600; color: var(--muted); }
 .segments [aria-pressed=true] { background: white; color: var(--accent); box-shadow: 0 1px 4px #24385a26; }
 .source { margin-left: auto; font-size: 13px; }
-#modelLesson { color: var(--accent); text-decoration: none; font-weight: 600; white-space: nowrap; padding: 6px 0; gap: 5px; }
+#modelLesson { gap: 14px; }
+#modelLesson a { display: flex; align-items: center; color: var(--accent); text-decoration: none; font-weight: 600; white-space: nowrap; padding: 6px 0; gap: 5px; }
 #modelLesson svg { width: 14px; fill: currentColor; }
-#modelLesson:hover { text-decoration: underline; }
-@media (max-width: 1140px) { .top { gap: 12px; flex-wrap: wrap; } }
+#modelLesson a:hover { text-decoration: underline; }
+@media (max-width: 1330px) { .top { gap: 12px; flex-wrap: wrap; } }
 @media (max-width: 820px) { #modelLesson { margin-left: auto; } }
-@media (max-width: 500px) {
+@media (max-width: 620px) {
+  #modelLesson { order: 2; width: 100%; justify-content: space-between; font-size: 14px; gap: 5px; }
   .top .source { width: 100%; justify-content: flex-end; }
   .top .source #fileName { display: block; margin-right: auto; min-width: 0; }
 }

@@ -54,3 +54,18 @@ def test_lesson_reconstructs_messages_and_checkpoint(lesson):
     assert graph['first']['targets'] == graph['first']['windows'] * 5 * 7
     assert graph['best'] == np.argmin(graph['validation']) + 1
     assert len(graph['validation']) - graph['best'] == 12
+
+
+def test_gnn_talk_suzhou_examples(lesson):
+    graph = lesson['neural']
+    assert len(lesson['history'][1]) == 14
+    assert lesson['history'][1][2::7] == [19, 17]
+    # The animation shows only Hangzhou (R3) and Shanghai (R1) sending to Suzhou (R2).
+    weights = np.array(graph['weights'])[:, 1]
+    assert np.flatnonzero(weights).tolist() == [0, 2]
+    assert np.round(weights[[2, 0]] * 100, 1).tolist() == [62.8, 37.2]
+    assert round(graph['incoming'][0], 2) == 0.28
+    old, new = graph['local'][1][4], graph['fused'][4]
+    assert [round(x, 3) for x in (old, new - old, new)] == [0.039, 0.280, 0.319]
+    assert [round(graph['first'][k], 2) for k in ('before', 'after')] == [7.05, 5.85]
+    assert round(lesson['forecast']['gnn_highs'][2], 2) == 19.34

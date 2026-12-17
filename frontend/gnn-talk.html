@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; base-uri 'none'">
+  <title>苏州仓，周六要多少箱？ · GNN 对话版</title>
+  <link rel="stylesheet" href="./lightgbm-talk.css">
+  <link rel="stylesheet" href="./gnn-talk.css">
+  <script defer src="./data/model_lesson.js"></script>
+  <script defer src="./talk-player.js"></script>
+  <script defer src="./gnn-talk.js"></script>
+</head>
+<body>
+  <!-- Lucide icons, ISC license, Copyright (c) Lucide Contributors. -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="back" viewBox="0 0 24 24"><path d="M19 12H5m7 7-7-7 7-7"/></symbol>
+    <symbol id="start" viewBox="0 0 24 24"><path d="M6 3 20 12 6 21Z"/></symbol>
+    <symbol id="pause" viewBox="0 0 24 24"><path d="M6 4h3v16H6zM15 4h3v16h-3z"/></symbol>
+    <symbol id="repeat" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 1 9 9 9 9 0 0 1-6.7-3M3 4v8h8"/></symbol>
+    <symbol id="prev" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+    <symbol id="next" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+    <symbol id="expand" viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3m8 0h3a2 2 0 0 0 2-2v-3"/></symbol>
+    <symbol id="shrink" viewBox="0 0 24 24"><path d="M8 3v5H3m13-5v5h5M3 16h5v5m13-5h-5v5"/></symbol>
+  </svg>
+  <header>
+    <a href="./models.html"><svg><use href="#back"/></svg>预测动画</a>
+    <strong>GNN <span>对话版</span></strong>
+    <small>多仓补货 · 仿真案例</small>
+    <button id="full" title="全屏" aria-label="全屏"><svg><use href="#expand"/></svg></button>
+  </header>
+  <main aria-live="polite" aria-atomic="true">
+    <div id="scene"></div>
+    <h1 id="question"></h1>
+    <div id="stage"></div>
+    <p id="reply"></p>
+    <noscript>播放需要启用 JavaScript。</noscript>
+  </main>
+  <footer>
+    <nav id="pages" aria-label="选择页码"></nav>
+    <div class="transport">
+      <button id="home" title="回到第一页" aria-label="回到第一页"><svg><use href="#repeat"/></svg></button>
+      <output id="count"></output>
+      <button id="previous" title="上一页（←）" aria-label="上一页"><svg><use href="#prev"/></svg></button>
+      <button id="play" title="播放（空格）" aria-label="播放"><svg><use href="#start"/></svg></button>
+      <button id="forward" title="下一页（→）" aria-label="下一页"><svg><use href="#next"/></svg></button>
+      <select id="speed" aria-label="播放速度" title="播放速度">
+        <option value="0.5">0.5×</option><option value="1" selected>1×</option>
+        <option value="1.5">1.5×</option><option value="2">2×</option>
+      </select>
+    </div>
+  </footer>
+</body>
+</html>

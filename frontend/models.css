@@ -163,3 +163,18 @@ h2 { font-size: 26px; line-height: 1.38; text-wrap: balance; }
   #stage * { animation: none !important; }
   .fade { opacity: .18; }
 }
+
+@media (max-width: 1180px) {
+  .top { flex-wrap: wrap; gap: 4px 12px; padding-block: 6px; }
+  .top nav { order: 2; width: 100%; }
+  .top nav button { flex: 1; }
+  #full { margin-left: auto; }
+}
+@media (max-width: 600px) {
+  .top h1 { display: block; font-size: 16px; padding-left: 12px; }
+  .top :is(.short-link, .talk-link) { order: 1; font-size: 13px; }
+  .top { justify-content: space-between; gap: 0 6px; }
+  .top #full { margin-left: 0; }
+  .top .short-link { margin-left: 0; }
+  .top::after { content: ''; flex-basis: 100%; }
+}
