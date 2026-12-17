@@ -1,5 +1,17 @@
 # 多仓补货课堂演示：今天发的货，哪天才能救急？
 
+**U 盘汇报**：只复制 `dist/多仓补货课堂汇报.html`，用新版 Edge 或 Chrome 双击打开。方向键翻页，F 切换全屏。第 4 页进入补货回放，顶部可切换两套图解和更多动画，点「继续讲应用」回到第 5 页。演示不需要网络、Python 或本地服务。
+
+[六页汇报源文件](frontend/presentation.html)和原回放入口仍依赖旁边的资源。更新讲稿、图表或回放数据后需重新打包。项目根目录执行：
+
+```powershell
+. .\scripts\use_local_env.ps1
+# 首次构建若缺少 vendor/echarts，请先联网执行 python scripts/fetch_inputs.py frameworks
+python scripts/build_classroom.py
+```
+
+打包只用 Python 标准库。便携文件包含 ECharts 及许可、演示页和本地数据，不提交到 Git。
+
 一个中心仓给五个区域仓补同一种商品。每天先预测七天需求，再考虑路上已有的货、运力和库存，决定今天发多少。**同星期均值、LightGBM、GNN 三种预测方法共用同一个 HiGHS 调度器和 Stockpyl 库存仿真器。** 内置回放提供同星期均值和两个学习模型的 v0.1.0（本仓公告）、v0.2.0（增加其他仓日历）、v0.3.0（增加促销时间差）、v0.4.0（沿用 v0.2.0 日历，低估按双倍计罚），共九个选项，任选两项对照。
 
 **[课堂讲稿与实验结果](docs/05-classroom-demo.md) · [离线回放入口](frontend/index.html) · [预测动画](frontend/models.html) · [数据与接口契约](docs/04-data-and-interface-contract.md)**

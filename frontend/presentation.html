@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; base-uri 'none'">
+  <title>一箱货的时间差 · 多仓需求预测与补货决策</title>
+  <link rel="stylesheet" href="./presentation.css">
+  <script defer src="./presentation.js"></script>
+</head>
+<body class="night">
+  <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <g id="depot" stroke="#102f34" stroke-width="2.5" stroke-linejoin="round">
+        <path fill="currentColor" d="M-44-6 0-29 44-6 0 17Z"/>
+        <path fill="#eff9f1" d="M-44-6 0 17V51L-44 28Z"/>
+        <path fill="#8dbeb7" d="M0 17 44-6V28L0 51Z"/>
+        <path fill="#164449" d="M-35 32V10L-11 22V45Z"/>
+        <path stroke="#7da5a3" stroke-width="2" d="M-32 18l18 9m-18-2 18 9"/>
+        <path fill="#20545a" d="M7 23 36 8V16L7 31Z"/>
+        <path stroke="#b4d5cf" d="M16 18v10m10-15v10"/>
+        <path fill="none" stroke="#183f4355" d="m-29 2 44-23M-15 9l44-23"/>
+      </g>
+      <g id="truck" stroke="#102f34" stroke-width="2.5" stroke-linejoin="round">
+        <path fill="#f2f9e9" d="M-31-23H7V3H-31Z"/><path fill="#ffb563" d="M7-16H21L30-5V3H7Z"/>
+        <path fill="#17494c" d="M13-12H19L24-5H13Z"/><g fill="#143438" stroke="#f2f9e9"><circle cx="-20" cy="3" r="6"/><circle cx="18" cy="3" r="6"/></g>
+      </g>
+      <path id="arrow" d="M4 12h16m-7-7 7 7-7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    </defs>
+  </svg>
+  <main id="deck" tabindex="-1">
+    <section class="cover dark" data-name="封面" aria-labelledby="s1">
+      <div class="intro">
+        <p class="kicker">物流系统课程设计</p>
+        <h1 id="s1">一箱货的<br><em>时间差</em></h1>
+        <p class="subtitle">从需求预测到五仓补货决策</p>
+        <div class="byline"><p>组员 <b>陈家豪　何炫均</b></p><p>汇报人 <b>陈家豪</b></p></div>
+      </div>
+      <svg class="network" viewBox="0 0 660 565" role="img" aria-label="华东中心仓向合肥、南京、上海、杭州和苏州配送，苏州线路需要两天。">
+        <defs>
+          <pattern id="grid" width="100" height="52" patternUnits="userSpaceOnUse"><path d="M0 0 100 52M0 52 100 0" fill="none" stroke="#87e4c2" opacity=".16"/></pattern>
+          <radialGradient id="fade"><stop offset=".48" stop-color="white"/><stop offset="1" stop-color="white" stop-opacity="0"/></radialGradient>
+          <mask id="soft"><ellipse cx="330" cy="270" rx="330" ry="282" fill="url(#fade)"/></mask>
+        </defs>
+        <rect width="660" height="565" fill="url(#grid)" mask="url(#soft)"/>
+        <g stroke="#7ad6c0" stroke-width="4" stroke-linecap="round" fill="none" stroke-dasharray="7 10">
+          <path d="M275 274 92 179M275 274 184 227 346 142V83M275 274 430 193 552 129M275 274 326 301V457"/>
+        </g>
+        <path d="M275 274 457 369 570 310" stroke="#ffb866" stroke-width="7" fill="none" stroke-linejoin="round"/>
+        <g color="#79d2be"><use href="#depot" x="92" y="149"/><use href="#depot" x="346" y="55"/><use href="#depot" x="552" y="99"/><use href="#depot" x="326" y="427"/></g>
+        <use href="#depot" transform="translate(275 222) scale(1.66)" color="#aeef92"/>
+        <use href="#depot" x="570" y="282" color="#ffb866"/>
+        <use href="#truck" x="408" y="338"/>
+        <g text-anchor="middle" font-size="23" font-weight="bold" fill="#e6f8ee">
+          <text x="92" y="233">合肥</text><text x="346" y="139">南京</text><text x="552" y="183">上海</text><text x="326" y="512">杭州</text>
+          <text x="252" y="352" fill="#b7f5a4" font-size="26">华东中心仓</text>
+          <text x="570" y="374" fill="#ffc37b" font-size="26">苏州</text><text x="472" y="414" fill="#ffc37b" font-size="21">在途 2 天</text>
+        </g>
+      </svg>
+    </section>
+    <section data-name="实验设计" aria-labelledby="s2" hidden>
+      <p class="kicker">实验设计</p>
+      <h2 id="s2">换一种预测方法，能少欠多少货？</h2>
+      <p class="lead">一个中心仓给五个区域仓供货。每天预测未来七天的需求，三组只换预测方法。</p>
+      <div class="columns study">
+        <div class="methods">
+          <div><b>同星期均值</b><p>前两个周六各卖了多少？取个平均。</p></div>
+          <div><b>LightGBM</b><p>在相似的日子里，我们通常会猜多还是猜少？</p></div>
+          <div><b>GNN 图神经网络</b><p>看看其他仓的动静，能帮本仓猜得更准吗？</p></div>
+        </div>
+        <div class="notes">
+          <h3>真实销量从哪来？</h3>
+          <p>叮咚公开的 <strong>FreshRetailNet-50K</strong> 记录了 898 家门店的生鲜销量。我们用它评估预测，提取一周内的需求规律。</p>
+          <h3>补货效果怎么比？</h3>
+          <p>在 <strong>Stockpyl</strong> 库存仿真平台上，分别模拟平稳需求和错峰促销。三组面对同一批订单，比谁能立即交付更多，谁的总成本更低。</p>
+        </div>
+      </div>
+      <small>销量来源：Dingdong-Inc，FreshRetailNet-50K（CC BY 4.0）。五仓的箱数和成本来自项目仿真。</small>
+    </section>
+    <section data-name="发货决策" aria-labelledby="s3" hidden>
+      <p class="kicker">发货决策</p>
+      <h2 id="s3">知道要卖多少，今天就发多少吗？</h2>
+      <p class="lead">车上已经有货，仓里也有库存。三组都用 <strong>HiGHS</strong> 求解器来安排发货。</p>
+      <div class="columns solver">
+        <figure>
+          <figcaption>分支定界示意：能发半箱吗？</figcaption>
+          <svg viewBox="0 0 540 270" role="img" aria-label="举例：先允许小数。若算出发十二点五箱，整数方案只能发十二箱及以下，或十三箱及以上。">
+            <g stroke="currentColor" fill="none" stroke-width="3"><path d="M270 92V115H125V154m145-39H415V154"/><path d="m115 143 10 11 10-11m270 0 10 11 10-11"/></g>
+            <g text-anchor="middle" fill="currentColor">
+              <text x="270" y="30" font-size="22">暂时允许发小数箱</text>
+              <text x="270" y="78" font-size="40" font-weight="bold">12.5 箱</text>
+              <text x="125" y="201" font-size="32" font-weight="bold">最多 12 箱</text><text x="415" y="201" font-size="32" font-weight="bold">至少 13 箱</text>
+              <text x="270" y="251" font-size="22">两边都要考虑其他仓的用车需求</text>
+            </g>
+          </svg>
+        </figure>
+        <div class="notes">
+          <h3>哪些方案发得出去？</h3>
+          <p>中心仓每天最多发 <strong>150 箱</strong>。还要看各条线路能运多少、哪天到货、仓里放不放得下。</p>
+          <h3>哪些方案可以提前排除？</h3>
+          <p>先允许小数，估算每个分支最低能花多少钱。如果连这个数都不比已有的整箱方案便宜，这条路就不用再算了。</p>
+        </div>
+      </div>
+      <p class="takeaway">目标是让<strong>运费、库存费和欠单罚费</strong>加起来尽量低。每天排七天，只执行今天的计划。</p>
+    </section>
+    <section class="dark demo" data-name="现场演示" aria-labelledby="s4" hidden>
+      <p class="kicker">现场演示　/　苏州仓</p>
+      <h2 id="s4">今天是周四，周六会要多少箱？</h2>
+      <p class="lead">从中心仓到苏州要两天。想赶上周六，今天就得装车。</p>
+      <figure class="week" aria-label="前两个周六，苏州仓需求分别为19箱和17箱。请预测7月6日的需求。">
+        <div><span>6 月 22 日　周六</span><b>19 <i>箱</i></b></div>
+        <div><span>6 月 29 日　周六</span><b>17 <i>箱</i></b></div>
+        <div><span>7 月 6 日　周六</span><b>？<i>箱</i></b></div>
+      </figure>
+      <div class="enter"><a href="./index.html" target="_blank" rel="noopener" id="launch">进入补货回放 <svg viewBox="0 0 24 24"><use href="#arrow"/></svg></a><p>先看 7 月 4 日的预测，再看 7 月 6 日的到货和欠单。</p></div>
+    </section>
+    <section data-name="现实应用" aria-labelledby="s5" hidden>
+      <p class="kicker">现实应用　/　生鲜门店周末备货</p>
+      <h2 id="s5">两组都收到 21 箱，欠单怎么差了一箱？</h2>
+      <p class="lead">苏州仓周六接到 37 箱订单。两种方案当天到货一样多，差别出在周五收店时。</p>
+      <figure class="compare">
+        <figcaption>7 月 6 日苏州仓　·　错峰促销仿真，v0.1.0，单位：箱</figcaption>
+        <div class="stock"><strong>LightGBM</strong><div class="bar first"><span>余 1</span><b>到货 21</b><em>欠 15</em></div></div>
+        <div class="stock"><strong>GNN</strong><div class="bar"><b>到货 21</b><em>欠 16</em></div></div>
+      </figure>
+      <div class="columns practice">
+        <div><h3>门店订货要往前推</h3><p>周六要做促销，周四发车前就得把活动告诉仓库。等货架空了再补，最快也要周一才到。</p></div>
+        <div><h3>多留一箱也有代价</h3><p>这次多留的一箱刚好卖掉。换成平稳场景，周六只要 18 箱，备多的生鲜就得冷藏，还可能损耗。</p></div>
+      </div>
+    </section>
+    <section data-name="方法总结" aria-labelledby="s6" hidden>
+      <p class="kicker">方法总结</p>
+      <h2 id="s6">同一道补货题，三种方法怎么猜？</h2>
+      <div class="summary">
+        <article>
+          <svg viewBox="0 0 340 134" role="img" aria-label="十九箱与十七箱取平均，得到十八箱。">
+            <path d="M42 108H302" stroke="#9db8b5" stroke-width="2"/>
+            <path d="M84 108V32M170 108V40" stroke="currentColor" stroke-width="35"/>
+            <path d="M256 108V36" stroke="currentColor" stroke-width="35" opacity=".35"/>
+            <path d="M45 36H300" stroke="#e38237" stroke-width="3" stroke-dasharray="6 5"/>
+            <g fill="currentColor" text-anchor="middle" font-size="23" font-weight="bold"><text x="84" y="24">19</text><text x="170" y="29">17</text><text x="256" y="25">18</text></g>
+          </svg>
+          <h3>同星期均值</h3><p class="formula">预测 = (上周六 + 上上周六) ÷ 2</p>
+          <b>像翻两周的销售记录</b><p>平时卖得稳，心算就能估个大概。要是周六突然搞活动，它还会照常猜。</p>
+        </article>
+        <article>
+          <svg viewBox="0 0 340 134" role="img" aria-label="多棵树依次修正已有答案。">
+            <defs><g id="tree"><path d="M0 8V26H-25V49M0 26H25V49" fill="none" stroke="currentColor" stroke-width="4"/><circle cy="8" r="8"/><circle cx="-25" cy="49" r="8"/><circle cx="25" cy="49" r="8" opacity=".4"/></g></defs>
+            <g fill="currentColor"><use href="#tree" x="57" y="12"/><use href="#tree" x="170" y="12"/><use href="#tree" x="283" y="12"/></g>
+            <g fill="currentColor" font-size="22" text-anchor="middle"><text x="57" y="104">加一点</text><text x="170" y="104">再加点</text><text x="283" y="104">减一点</text></g>
+            <use href="#arrow" transform="translate(100 30)"/><use href="#arrow" transform="translate(213 30)"/>
+          </svg>
+          <h3>LightGBM</h3><p class="formula">预测 = 初始值 + 各棵树的修正之和</p>
+          <b>像一轮轮批改作业</b><p>每棵树找出哪类情况容易猜错，再改一点。熟悉的规律抓得好，新情况缺少经验。</p>
+        </article>
+        <article>
+          <svg viewBox="0 0 340 134" role="img" aria-label="邻仓信息按权重汇入本仓，线越粗表示参考得越多。">
+            <path d="M53 29 170 62" stroke="currentColor" stroke-width="7"/><path d="M284 29 170 62" stroke="currentColor" stroke-width="4"/>
+            <path d="M53 95 170 62 284 95" fill="none" stroke="currentColor" stroke-width="2"/>
+            <g fill="currentColor"><circle cx="53" cy="29" r="14"/><circle cx="53" cy="95" r="14"/><circle cx="284" cy="95" r="14"/><circle cx="284" cy="29" r="14"/><circle cx="170" cy="62" r="38"/></g><text text-anchor="middle" x="170" y="70" fill="white" font-size="22">本仓</text>
+          </svg>
+          <h3>GNN 图神经网络</h3><p class="formula">预测 = f (本仓记忆，邻仓加权信息，日历)</p>
+          <b>像各仓开碰头会</b><p>先读自己的账本，再听其他仓怎么说。联动时能多一条线索，关系弱时却可能受干扰，训练也更复杂。</p>
+        </article>
+      </div>
+    </section>
+  </main>
+  <footer id="controls">
+    <div class="counter"><output id="number" aria-live="polite">01 / 06</output><span id="name">封面</span></div>
+    <nav id="chapters" aria-label="跳转页面"></nav>
+    <div class="actions">
+      <button id="prev" title="上一页（←）" aria-label="上一页"><svg viewBox="0 0 24 24"><use href="#arrow"/></svg></button>
+      <button id="next" title="下一页（→ 或空格）" aria-label="下一页"><svg viewBox="0 0 24 24"><use href="#arrow"/></svg></button>
+      <button class="full" title="切换全屏（F）">全屏</button>
+    </div>
+  </footer>
+  <aside id="show" aria-label="课堂演示" hidden>
+    <nav aria-label="演示切换">
+      <button id="return">← 返回汇报</button>
+      <button data-page="index">补货回放</button><button data-page="lightgbm-talk">LightGBM</button><button data-page="gnn-talk">GNN</button><button data-page="models">更多动画</button>
+      <button class="full">全屏</button><button id="resume">继续讲应用 →</button>
+    </nav>
+  </aside>
+  <noscript>请使用允许 JavaScript 的现代浏览器打开。</noscript>
+  <!-- classroom-pages -->
+</body>
+</html>
